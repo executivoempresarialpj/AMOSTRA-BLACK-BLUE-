@@ -266,3 +266,24 @@
 .product-photo .photo-button,.detail-photo img {background:transparent;}
 .product-photo .photo-button img,.detail-photo img {filter:brightness(1.075) drop-shadow(0 0 7px #008dff55) drop-shadow(0 5px 7px #0009);}
 .product-photo .volume {color:#e5f5ff;}
+
+/* Visible LED studio even when an uploaded picture has an opaque black background.
+   The overlay is only visual, with a clear central area for the original label. */
+.product-card .product-photo::after {
+  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  border-radius:inherit;
+  background:
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20220%22%20preserveAspectRatio%3D%22none%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22led%22%20x1%3D%220%22%20x2%3D%220%22%20y1%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23d5faff%22%2F%3E%3Cstop%20offset%3D%22.45%22%20stop-color%3D%22%2300c3ff%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%230757e9%22%20stop-opacity%3D%22.12%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22none%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M-4%2029%20L39%2077%20V161%20M324%2029%20L281%2077%20V161%22%20stroke%3D%22%23004dff%22%20stroke-width%3D%2215%22%20opacity%3D%22.13%22%2F%3E%3Cpath%20d%3D%22M-4%2029%20L39%2077%20V161%20M324%2029%20L281%2077%20V161%22%20stroke%3D%22%23008cff%22%20stroke-width%3D%227%22%20opacity%3D%22.35%22%2F%3E%3Cpath%20d%3D%22M-4%2029%20L39%2077%20V161%20M324%2029%20L281%2077%20V161%22%20stroke%3D%22url(%23led)%22%20stroke-width%3D%222.6%22%2F%3E%3Cpath%20d%3D%22M0%20177%20H320%22%20stroke%3D%22%23007bff%22%20stroke-width%3D%227%22%20opacity%3D%22.18%22%2F%3E%3Cpath%20d%3D%22M0%20177%20H320%22%20stroke%3D%22%23159fff%22%20stroke-width%3D%221%22%20opacity%3D%22.58%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") center/100% 100% no-repeat,
+    radial-gradient(ellipse at 9% 52%,#006bff44,transparent 35%),
+    radial-gradient(ellipse at 91% 52%,#006bff44,transparent 35%),
+    radial-gradient(ellipse at 18% 95%,#0078ff66,transparent 34%),
+    radial-gradient(ellipse at 82% 95%,#0078ff66,transparent 34%);
+  mix-blend-mode:screen;
+}
+.product-card .product-photo .photo-button {z-index:0;}
+.product-card .product-photo .favorite,.product-card .product-photo .volume {z-index:2;}
+.product-card .product-photo .photo-button img {filter:brightness(1.13) drop-shadow(0 0 5px #008dff44);}
+@media(max-width:650px){
+ .product-grid .product-photo .photo-button {inset:5px 5px 16px;}
+ .product-grid .product-photo[data-photo-fit="cover"] .photo-button {inset:0;}
+}
