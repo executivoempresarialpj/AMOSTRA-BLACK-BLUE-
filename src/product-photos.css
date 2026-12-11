@@ -252,3 +252,17 @@
   color: #9cbbeb;
   font-size: 10px;
 }
+
+/* Signature Black Blue LED studio: preserve original product artwork. */
+.product-card .product-photo,.detail-photo {
+ isolation:isolate;position:relative;overflow:hidden;
+ background:radial-gradient(ellipse at 50% 95%,#0069de77,transparent 52%),radial-gradient(ellipse at 50% 50%,#07347588,transparent 67%),linear-gradient(180deg,#02040a,#030a19 69%,#02060d);
+}
+.product-card .product-photo::before,.detail-photo::before {
+ content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;
+ background:linear-gradient(52deg,transparent 47%,#009dff 49%,#94eaff 50%,#008aff 51%,transparent 54%) left top/22% 39% no-repeat,linear-gradient(-52deg,transparent 47%,#009dff 49%,#94eaff 50%,#008aff 51%,transparent 54%) right top/22% 39% no-repeat,linear-gradient(180deg,#42c6ff,#0066fa66,transparent) 11% 38%/2px 40% no-repeat,linear-gradient(180deg,#42c6ff,#0066fa66,transparent) 89% 38%/2px 40% no-repeat,linear-gradient(90deg,transparent,#149dff99,#149dff99,transparent) center 80%/100% 1px no-repeat;
+ filter:drop-shadow(0 0 5px #008cff) drop-shadow(0 0 10px #005aff);
+}
+.product-photo .photo-button,.detail-photo img {background:transparent;}
+.product-photo .photo-button img,.detail-photo img {filter:brightness(1.075) drop-shadow(0 0 7px #008dff55) drop-shadow(0 5px 7px #0009);}
+.product-photo .volume {color:#e5f5ff;}
