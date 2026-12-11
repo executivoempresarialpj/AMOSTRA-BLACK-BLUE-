@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#101725">
+  <title>Catálogo | Black Blue</title>
+  <link rel="stylesheet" href="/admin/painel.css">
+  <script type="module" src="/admin/painel.js"></script>
+</head>
+<body>
+  <header><a class="brand" href="/">BLACK <strong>BLUE</strong></a><a href="/">Ver vitrine ↗</a><button id="logout" hidden>Sair</button></header>
+  <main>
+    <section id="login" class="login panel" hidden>
+      <h1>Acessar catálogo</h1>
+      <p>Entre com a conta autorizada da Black Blue.</p>
+      <form id="signin">
+        <label>E-mail<input name="email" type="email" autocomplete="username" required></label>
+        <label>Senha<input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="primary">Entrar</button>
+      </form>
+    </section>
+    <p id="status" role="status" aria-live="polite">Carregando painel…</p>
+    <section id="workspace" hidden>
+      <div class="heading">
+        <div><h1>Produtos</h1><p id="summary"></p></div>
+        <div class="actions"><button id="import-open">Importar planilha</button><button id="create" class="primary">Novo produto</button></div>
+      </div>
+      <section class="panel listing" aria-label="Produtos cadastrados">
+        <div class="filters">
+          <label>Buscar produto<input id="search" type="search" placeholder="Nome, código ou categoria"></label>
+          <label>Visibilidade<select id="visibility"><option value="">Todos</option><option value="published">Na vitrine</option><option value="hidden">Ocultos</option></select></label>
+        </div>
+        <p id="empty" hidden></p>
+        <ul id="products"></ul>
+      </section>
+    </section>
+  </main>
+  <dialog id="editor">
+    <form id="product-form">
+      <div class="heading"><h2 id="editor-title">Novo produto</h2><button class="close" type="button" data-close aria-label="Fechar">×</button></div>
+      <div class="fields">
+        <label>Código<input name="sku" required maxlength="60" pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]*" placeholder="Ex. 001"></label>
+        <label>Preço (R$)<input name="price" required inputmode="decimal" placeholder="Ex. 49,90"></label>
+        <label class="wide">Nome do produto<input name="name" required maxlength="180"></label>
+        <label>Categoria<input name="category" required maxlength="100" list="categories"></label>
+        <datalist id="categories"></datalist>
+        <label>Tamanho ou volume<input name="volume" maxlength="80" placeholder="Ex. 500 ml"></label>
+        <label class="wide">Descrição<textarea name="description" maxlength="3000" rows="3"></textarea></label>
+        <label class="wide">Modo de uso<textarea name="usage" maxlength="3000" rows="2"></textarea></label>
+        <label class="wide">Foto do produto<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <img id="photo-preview" class="preview" alt="Foto do produto" hidden>
+        <label class="wide">Ou link da foto<input name="photo_url" type="url" maxlength="2048" placeholder="https://"></label>
+        <label class="check wide"><input name="remove_photo" type="checkbox"> Remover foto enviada</label>
+        <label class="check wide"><input name="published" type="checkbox"> Mostrar na vitrine</label>
+      </div>
+      <p class="dialog-status" role="status"></p>
+      <div class="actions"><button type="button" data-close>Cancelar</button><button class="primary">Salvar produto</button></div>
+    </form>
+  </dialog>
+  <dialog id="importer">
+    <form id="import-form">
+      <div class="heading"><h2>Importar planilha</h2><button type="button" class="close" data-close aria-label="Fechar">×</button></div>
+      <p>Envie um arquivo CSV. Os códigos que já existem serão atualizados. Produtos novos ficam ocultos para revisão, salvo quando a coluna <code>publicado</code> indicar “sim”.</p>
+      <p>Se o código tiver zeros à esquerda, mantenha a coluna como texto na planilha.</p>
+      <a href="/admin/modelo.csv" download>Baixar modelo CSV</a>
+      <label class="upload">Arquivo CSV<input name="csv" type="file" accept=".csv,text/csv" required></label>
+      <p class="dialog-status" role="status"></p>
+      <div class="actions"><button type="button" data-close>Cancelar</button><button class="primary">Importar produtos</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

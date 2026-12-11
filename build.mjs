@@ -1,0 +1,41 @@
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { build } from 'esbuild'
+
+const env = ['BLACK_BLUE_SUPABASE_URL', 'BLACK_BLUE_SUPABASE_KEY']
+const define = Object.fromEntries(env.map(name => ['process.env.' + name, JSON.stringify(process.env[name] || '')]))
+if (env.filter(name => process.env[name]).length === 1) throw new Error('Configure a URL e a chave publicável do Supabase juntas.')
+
+await mkdir('dist/admin', { recursive: true })
+await Promise.all([
+  build({
+    entryPoints: { 'admin/painel': 'src/admin.js', catalogo: 'src/catalog.js' },
+    bundle: true,
+    minify: true,
+    format: 'esm',
+    target: 'es2022',
+    outdir: 'dist',
+    define
+  }),
+  ...['index.html', 'painel.css', 'modelo.csv'].map(file => copyFile('admin/' + file, 'dist/admin/' + file))
+])
+
+const index = await readFile('index.html', 'utf8')
+function replaceOnce(html, needle, replacement) {
+  const offset = html.indexOf(needle)
+  if (offset < 0 || html.indexOf(needle, offset + needle.length) >= 0) {
+    throw new Error('A vitrine mudou. Revise a integração para ' + needle)
+  }
+  return html.replace(needle, () => replacement)
+}
+
+let storefront = replaceOnce(index, '<script type="module">(function()', '<script type="module">import { loadCatalog } from "./catalogo.js"; (function()')
+storefront = replaceOnce(storefront, 'const Ie=P1,vu=', 'const blackBlueCatalog=await loadCatalog(),Ie=blackBlueCatalog.enabled?blackBlueCatalog.products:P1,vu=')
+const categoryList = /Ki=\["Todos os produtos"[^\]]+\]/
+const originalCategories = storefront.match(categoryList)?.[0]
+if (!originalCategories) throw new Error('A lista de categorias da vitrine mudou.')
+storefront = replaceOnce(storefront, originalCategories, 'Ki=blackBlueCatalog.enabled?["Todos os produtos",...new Set(Ie.map(product=>product.category))]:' + originalCategories.slice(3))
+storefront = storefront.replaceAll('children:"Preço demonstrativo"', 'children:blackBlueCatalog.enabled?"Preço":"Preço demonstrativo"')
+storefront = storefront.replaceAll('children:"PREÇOS ILUSTRATIVOS"', 'children:blackBlueCatalog.enabled?"CATÁLOGO BLACK BLUE":"PREÇOS ILUSTRATIVOS"')
+storefront = replaceOnce(storefront, 'Vo="Catálogo demonstrativo.', 'Vo=blackBlueCatalog.enabled?"Preços e disponibilidade sujeitos à confirmação no orçamento.":"Catálogo demonstrativo.')
+storefront = replaceOnce(storefront, 'render(c.jsx(ey,{}));', 'render(c.jsx(ey,{})); if(blackBlueCatalog.failed){const node=document.createElement("div");node.textContent="O catálogo está temporariamente indisponível. Atualize a página para tentar novamente.";node.setAttribute("role","status");node.style.cssText="position:fixed;bottom:12px;left:12px;right:12px;z-index:9999;padding:12px;background:#142644;color:white";document.body.append(node);}')
+await writeFile('dist/index.html', storefront)
