@@ -16,6 +16,7 @@ await Promise.all([
     outdir: 'dist',
     define
   }),
+  copyFile('src/product-photos.css', 'dist/fotos-produtos.css'),
   ...['index.html', 'painel.css', 'modelo.csv'].map(file => copyFile('admin/' + file, 'dist/admin/' + file))
 ])
 
@@ -29,11 +30,13 @@ function replaceOnce(html, needle, replacement) {
 }
 
 let storefront = replaceOnce(index, '<script type="module">(function()', '<script type="module">import { loadCatalog } from "./catalogo.js"; (function()')
+storefront = replaceOnce(storefront, '</head>', '<link rel="stylesheet" href="./fotos-produtos.css"></head>')
 storefront = replaceOnce(storefront, 'const Ie=P1,vu=', 'const blackBlueCatalog=await loadCatalog(),Ie=blackBlueCatalog.enabled?blackBlueCatalog.products:P1,vu=')
 const categoryList = /Ki=\["Todos os produtos"[^\]]+\]/
 const originalCategories = storefront.match(categoryList)?.[0]
 if (!originalCategories) throw new Error('A lista de categorias da vitrine mudou.')
 storefront = replaceOnce(storefront, originalCategories, 'Ki=blackBlueCatalog.enabled?["Todos os produtos",...new Set(Ie.map(product=>product.category))]:' + originalCategories.slice(3))
+storefront = replaceOnce(storefront, 'return!T.image||U?c.jsxs("div",{className:"photo-error bb-art"', 'return!T.image||U?blackBlueCatalog.enabled?c.jsx("div",{className:"photo-error",children:"Foto indisponível"}):c.jsxs("div",{className:"photo-error bb-art"')
 storefront = storefront.replaceAll('children:"Preço demonstrativo"', 'children:blackBlueCatalog.enabled?"Preço":"Preço demonstrativo"')
 storefront = storefront.replaceAll('children:"PREÇOS ILUSTRATIVOS"', 'children:blackBlueCatalog.enabled?"CATÁLOGO BLACK BLUE":"PREÇOS ILUSTRATIVOS"')
 storefront = replaceOnce(storefront, 'Vo="Catálogo demonstrativo.', 'Vo=blackBlueCatalog.enabled?"Preços e disponibilidade sujeitos à confirmação no orçamento.":"Catálogo demonstrativo.')

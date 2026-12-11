@@ -1,5 +1,6 @@
 import { adminsTable, getBackend, photoBucket, productPhoto, productsTable, readProducts } from './backend.js'
 import { parseCatalogCsv, photoUrlFrom, priceFrom, skuFrom } from './import.js'
+import { photoExtensions, preparePhoto } from './photo.js'
 
 const element = id => document.getElementById(id)
 const backend = getBackend({ admin: true })
@@ -14,6 +15,7 @@ const importForm = element('import-form')
 const price = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 let products = []
 let editing = null
+let previewUrl = null
 
 function status(target, message = '', error = false) {
   target.textContent = message
@@ -98,6 +100,35 @@ async function enter(session) {
   workspace.hidden = false
 }
 
+function releasePreview() {
+  if (previewUrl) URL.revokeObjectURL(previewUrl)
+  previewUrl = null
+}
+
+function updatePhotoPreview() {
+  releasePreview()
+  const fields = productForm.elements
+  const file = fields.photo.files[0]
+  const useStoredPhoto = editing?.photo_path && !fields.remove_photo.checked
+  const link = fields.photo_url.value.trim()
+  const photo = element('photo-preview')
+  const frame = element('photo-preview-frame')
+  let source = ''
+
+  if (file) {
+    previewUrl = URL.createObjectURL(file)
+    source = previewUrl
+  } else if (useStoredPhoto) {
+    source = productPhoto(backend, editing)
+  } else if (link.startsWith('https://')) {
+    source = link
+  }
+
+  frame.hidden = !source
+  if (source) photo.src = source
+  else photo.removeAttribute('src')
+}
+
 function openEditor(product = null) {
   editing = product
   productForm.reset()
@@ -111,11 +142,7 @@ function openEditor(product = null) {
     fields.price.value = (product.price_cents / 100).toFixed(2).replace('.', ',')
     fields.published.checked = product.published
   }
-  const preview = element('photo-preview')
-  const photo = product ? productPhoto(backend, product) : ''
-  preview.hidden = !photo
-  if (photo) preview.src = photo
-  else preview.removeAttribute('src')
+  updatePhotoPreview()
   editor.showModal()
 }
 
@@ -134,10 +161,9 @@ async function saveProduct(formData) {
   const previousPhoto = editing?.photo_path
   let uploaded
   if (file.size) {
-    const format = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[file.type]
-    if (!format || file.size > 6 * 1024 * 1024) throw new Error('Envie uma imagem JPG, PNG ou WebP de até 6 MB.')
-    const path = sku + '/' + crypto.randomUUID() + '.' + format
-    const { error } = await backend.storage.from(photoBucket).upload(path, file)
+    const photo = await preparePhoto(file)
+    const path = sku + '/' + crypto.randomUUID() + '.' + photoExtensions[photo.type]
+    const { error } = await backend.storage.from(photoBucket).upload(path, photo, { contentType: photo.type })
     if (error) throw new Error('Não foi possível enviar a foto. Tente novamente.')
     uploaded = path
     payload.photo_path = path
@@ -189,6 +215,13 @@ if (!backend) {
   element('search').addEventListener('input', render)
   element('visibility').addEventListener('change', render)
   for (const close of document.querySelectorAll('[data-close]')) close.addEventListener('click', () => close.closest('dialog').close())
+  for (const field of ['photo', 'photo_url', 'remove_photo']) {
+    productForm.elements.namedItem(field).addEventListener('change', updatePhotoPreview)
+  }
+  element('photo-preview').addEventListener('error', () => {
+    element('photo-preview-frame').hidden = true
+  })
+  editor.addEventListener('close', releasePreview)
   productForm.addEventListener('submit', event => {
     event.preventDefault()
     void submit(productForm, saveProduct)

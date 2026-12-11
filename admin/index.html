@@ -49,8 +49,11 @@
         <label>Tamanho ou volume<input name="volume" maxlength="80" placeholder="Ex. 500 ml"></label>
         <label class="wide">Descrição<textarea name="description" maxlength="3000" rows="3"></textarea></label>
         <label class="wide">Modo de uso<textarea name="usage" maxlength="3000" rows="2"></textarea></label>
-        <label class="wide">Foto do produto<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
-        <img id="photo-preview" class="preview" alt="Foto do produto" hidden>
+        <label class="wide">Foto do produto<input name="photo" type="file" accept="image/*"></label>
+        <figure id="photo-preview-frame" class="photo-preview wide" hidden>
+          <img id="photo-preview" alt="Foto do produto">
+          <figcaption>Prévia da vitrine</figcaption>
+        </figure>
         <label class="wide">Ou link da foto<input name="photo_url" type="url" maxlength="2048" placeholder="https://"></label>
         <label class="check wide"><input name="remove_photo" type="checkbox"> Remover foto enviada</label>
         <label class="check wide"><input name="published" type="checkbox"> Mostrar na vitrine</label>
