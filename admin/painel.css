@@ -77,3 +77,11 @@ dialog .actions { justify-content: flex-end; }
   li .price { grid-column: 1; grid-row: 2; }
   li button { grid-column: 2; grid-row: 1 / 3; }
 }
+
+.photo-preview img[data-fit="cover"] { padding: 0; object-fit: cover; }
+.photo-position {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 12px; min-width: 0; margin: 0; border: 1px solid var(--line); border-radius: 9px;
+}
+.photo-position legend { padding: 0 5px; color: var(--muted); font-size: .9rem; }
+.photo-position input { width: 100%; padding: 0; accent-color: var(--accent); }

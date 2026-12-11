@@ -16,7 +16,9 @@ export async function loadCatalog() {
         description: product.description,
         usage: product.usage,
         features: [],
-        image: productPhoto(backend, product)
+        image: productPhoto(backend, product),
+        photoFit: product.photo_fit,
+        photoPosition: [product.photo_position_x ?? 50, product.photo_position_y ?? 50].map(value => value + '%').join(' ')
       }))
     }
   } catch (error) {

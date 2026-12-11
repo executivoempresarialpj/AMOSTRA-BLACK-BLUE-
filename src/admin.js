@@ -105,6 +105,17 @@ function releasePreview() {
   previewUrl = null
 }
 
+function updatePhotoFraming() {
+  const fields = productForm.elements
+  const photo = element('photo-preview')
+  const fill = fields.photo_fit.value === 'cover'
+  element('photo-position-controls').hidden = !fill
+  photo.dataset.fit = fill ? 'cover' : 'contain'
+  photo.style.objectPosition = fill
+    ? fields.photo_position_x.value + '% ' + fields.photo_position_y.value + '%'
+    : 'center'
+}
+
 function updatePhotoPreview() {
   releasePreview()
   const fields = productForm.elements
@@ -142,6 +153,10 @@ function openEditor(product = null) {
     fields.price.value = (product.price_cents / 100).toFixed(2).replace('.', ',')
     fields.published.checked = product.published
   }
+  fields.photo_fit.value = product?.photo_fit ?? 'contain'
+  fields.photo_position_x.value = product?.photo_position_x ?? 50
+  fields.photo_position_y.value = product?.photo_position_y ?? 50
+  updatePhotoFraming()
   updatePhotoPreview()
   editor.showModal()
 }
@@ -153,7 +168,10 @@ async function saveProduct(formData) {
     price_cents: priceFrom(formData.get('price')),
     photo_url: photoUrlFrom(formData.get('photo_url')),
     photo_path: formData.has('remove_photo') ? '' : editing?.photo_path ?? '',
-    published: formData.has('published')
+    published: formData.has('published'),
+    photo_fit: formData.get('photo_fit'),
+    photo_position_x: Number(formData.get('photo_position_x')),
+    photo_position_y: Number(formData.get('photo_position_y'))
   }
   for (const name of ['name', 'category', 'volume', 'description', 'usage']) payload[name] = formData.get(name).trim()
   if (!payload.name || !payload.category) throw new Error('Preencha o nome e a categoria.')
@@ -217,6 +235,9 @@ if (!backend) {
   for (const close of document.querySelectorAll('[data-close]')) close.addEventListener('click', () => close.closest('dialog').close())
   for (const field of ['photo', 'photo_url', 'remove_photo']) {
     productForm.elements.namedItem(field).addEventListener('change', updatePhotoPreview)
+  }
+  for (const field of ['photo_fit', 'photo_position_x', 'photo_position_y']) {
+    productForm.elements.namedItem(field).addEventListener('input', updatePhotoFraming)
   }
   element('photo-preview').addEventListener('error', () => {
     element('photo-preview-frame').hidden = true

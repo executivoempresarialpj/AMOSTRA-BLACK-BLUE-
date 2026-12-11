@@ -62,3 +62,136 @@
     height: clamp(220px, 63vw, 330px);
   }
 }
+
+@media (max-width: 650px) {
+  .product-grid {
+    gap: 10px;
+  }
+
+  .product-grid > .product-card {
+    min-width: 0;
+  }
+
+  .product-grid .product-photo {
+    height: clamp(114px, 30vw, 160px);
+    padding: 15px 8px 20px;
+  }
+
+  .product-grid .favorite {
+    background: #0b101ac9;
+  }
+
+  .product-grid .volume {
+    bottom: 5px;
+    left: 8px;
+    font-size: 10px;
+  }
+
+  .product-grid .product-info {
+    padding: 8px 9px 0;
+  }
+
+  .product-grid .product-info .eyebrow {
+    display: block;
+    min-height: 0;
+    margin-bottom: 3px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .product-grid .product-info h3 {
+    display: -webkit-box;
+    min-height: 0;
+    margin-bottom: 4px;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: clamp(17px, 5vw, 22px);
+  }
+
+  .product-grid .product-info p,
+  .product-grid .price-row small {
+    display: none;
+  }
+
+  .product-grid .price-row {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .product-grid .price-row > div {
+    width: auto;
+  }
+
+  .product-grid .price-row strong {
+    font-size: clamp(13px, 4vw, 20px);
+    white-space: nowrap;
+  }
+
+  .product-grid .add {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .product-grid .add::after {
+    content: none;
+  }
+
+  .product-grid .details {
+    margin-top: 2px;
+    padding: 0;
+  }
+
+  .product-grid--single {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .product-grid--single > .product-card {
+    display: grid;
+    grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
+  }
+
+  .product-grid--single .product-photo {
+    height: auto;
+    min-height: 145px;
+    border-right: 1px solid rgba(66, 115, 185, .18);
+    border-bottom: 0;
+  }
+}
+
+@media (max-width: 350px) {
+  .product-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .product-grid > .product-card {
+    display: grid;
+    grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
+  }
+
+  .product-grid .product-photo {
+    height: auto;
+    min-height: 145px;
+    border-right: 1px solid rgba(66, 115, 185, .18);
+    border-bottom: 0;
+  }
+}
+
+.product-card .product-photo[data-photo-fit="cover"] {
+  padding: 0;
+}
+
+.product-photo[data-photo-fit="cover"] .photo-button img {
+  object-fit: cover !important;
+  object-position: var(--photo-position, center);
+}
+
+.product-photo[data-photo-fit="cover"] .volume {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: #080d17dc;
+  color: #fff;
+}

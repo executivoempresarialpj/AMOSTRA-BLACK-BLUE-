@@ -55,6 +55,17 @@
           <figcaption>Prévia da vitrine</figcaption>
         </figure>
         <label class="wide">Ou link da foto<input name="photo_url" type="url" maxlength="2048" placeholder="https://"></label>
+        <label class="wide">Enquadramento na vitrine
+          <select name="photo_fit">
+            <option value="contain">Mostrar foto inteira</option>
+            <option value="cover">Preencher o cartão</option>
+          </select>
+        </label>
+        <fieldset id="photo-position-controls" class="wide photo-position" hidden>
+          <legend>Posição do recorte</legend>
+          <label>Horizontal<input name="photo_position_x" type="range" min="0" max="100" value="50"></label>
+          <label>Vertical<input name="photo_position_y" type="range" min="0" max="100" value="50"></label>
+        </fieldset>
         <label class="check wide"><input name="remove_photo" type="checkbox"> Remover foto enviada</label>
         <label class="check wide"><input name="published" type="checkbox"> Mostrar na vitrine</label>
       </div>
