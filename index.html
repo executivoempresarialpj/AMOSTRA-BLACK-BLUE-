@@ -8,7 +8,6 @@
   <title>Black Blue | Produtos Automotivos</title>
   <link rel="icon" href="./loja/black-blue.webp">
   <link rel="preload" as="font" type="font/woff" href="./loja/Barlow800.woff" crossorigin>
-  <link rel="preload" as="image" href="./loja/brilho.webp" fetchpriority="high">
   <link rel="stylesheet" href="./loja/vitrine.css">
   <script type="module" src="./loja/vitrine.js"></script>
 </head>
@@ -39,29 +38,32 @@
   <main>
     <section id="inicio" class="hero" aria-label="Destaques Black Blue" aria-roledescription="carrossel">
       <div class="slides" aria-hidden="true">
-        <img class="shown" src="./loja/brilho.webp" fetchpriority="high" alt="">
+        <video class="shown" src="./loja/black-blue.mp4" poster="./loja/abertura.png" muted autoplay playsinline webkit-playsinline preload="auto" disablepictureinpicture></video>
+        <img src="./loja/brilho.webp" fetchpriority="auto" alt="">
         <img src="./loja/lavagem.webp" fetchpriority="low" alt="">
         <img src="./loja/interior.webp" fetchpriority="low" alt="">
       </div>
       <div class="wrap hero-inner">
         <div class="copy">
-          <div aria-live="polite" aria-atomic="true" id="message">
+          <div aria-live="off" aria-atomic="true" id="message">
             <p class="kicker"><i class="speed"></i>Estética automotiva</p>
             <h1><span>Brilho de</span><em>outro nível.</em></h1>
             <p id="intro">Tudo para lavar, proteger e realçar o brilho do seu carro.</p>
           </div>
           <div class="ctas">
             <a href="#produtos" class="primary" data-icon="bag" id="explore"><span>Explorar produtos</span></a>
-            <button data-action="film" class="play"><i data-icon="play"></i>Ver vídeo</button>
+            <button data-action="film" class="play" aria-label="Ampliar vídeo"><i data-icon="expand"></i><span>Ampliar</span></button>
           </div>
         </div>
         <div class="hero-foot">
           <div class="steps">
-            <button data-slide="0" aria-label="Brilho e proteção" aria-pressed="true"></button>
-            <button data-slide="1" aria-label="Lavagem" aria-pressed="false"></button>
-            <button data-slide="2" aria-label="Interior" aria-pressed="false"></button>
+            <button data-slide="0" aria-label="Vídeo da Black Blue" aria-pressed="true"></button>
+            <button data-slide="1" aria-label="Brilho e proteção" aria-pressed="false"></button>
+            <button data-slide="2" aria-label="Lavagem" aria-pressed="false"></button>
+            <button data-slide="3" aria-label="Interior" aria-pressed="false"></button>
           </div>
           <div class="direction">
+            <button class="ring" aria-label="Pausar apresentação" data-action="toggleShow" data-icon="pause"></button>
             <button class="ring" aria-label="Destaque anterior" data-action="prev" data-icon="left"></button>
             <button class="ring" aria-label="Próximo destaque" data-action="next" data-icon="right"></button>
           </div>

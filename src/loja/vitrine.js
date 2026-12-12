@@ -16,6 +16,8 @@ const icons = {
   heart:'M12 21 3.4 12.4C-1.8 6.6 5.9-1 11.5 5.1l.5.6.5-.6c5.6-6.1 13.3 1.5 8.1 7.3Z',
   wa:'M20.5 12a9.2 9.2 0 0 1-13.7 8L2 21.5l1.4-4.9A9.2 9.2 0 1 1 20.5 12ZM8 7c-2.5 2 1.8 8.4 6.4 9.3 1.8.3 3-1.9 2.4-2.3l-2.3-1-1.1 1.2a8.6 8.6 0 0 1-4.1-4.1l1-1.1-1-2Z',
   left:'m15 6-6 6 6 6',right:'m9 6 6 6-6 6',play:'M7 4.5 19 12 7 19.5Z',
+  pause:'M6 5h3v14H6ZM15 5h3v14h-3Z',
+  expand:'M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6',
   x:'m6 6 12 12M6 18 18 6',menu:'M3 5h18M3 12h18M3 19h18',
   instagram:'M8 3h8a5 5 0 0 1 5 5v8a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0Zm1-5h.01',
   pin:'M12 22S4 15 4 10a8 8 0 1 1 16 0c0 5-8 12-8 12ZM15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
@@ -30,24 +32,109 @@ const icons = {
 const icon = name => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[name]}"/></svg>`
 $$('[data-icon]').forEach(el => el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon)))
 
+const introSlide = ['Brilho de','outro nível.',$('#intro').textContent,'Explorar produtos','']
 const slides = [
-  ['Brilho de','outro nível.',$('#intro').textContent,'Explorar produtos',''],
+  introSlide, // Original film
+  introSlide, // First photo
   ['Lavagem','caprichada.','Da poeira do dia a dia à sujeira pesada, encontre o lava-autos para o seu carro.','Ver produtos','Lavagem automotiva'],
   ['Cuidado','por dentro.','Do painel aos bancos, escolha os produtos para limpar e conservar o interior do carro.','Ver produtos','Limpeza interna']
 ]
-let current = 0
+const hero = $('.hero')
+const film = $('.slides video')
+const media = $$('.slides > *')
+const toggle = $('[data-action=toggleShow]')
+const motion = matchMedia('(prefers-reduced-motion: reduce)')
+const photoTime = 5000
+let current = 0, paused = motion.matches, inView = true
+let timer, generation = 0
+film.muted = true
+film.playsInline = true
+
+function canRun() {
+  return !paused && inView && !document.hidden && !panel.open
+}
+function updateToggle() {
+  const label = paused ? 'Reproduzir apresentação' : 'Pausar apresentação'
+  toggle.setAttribute('aria-label',label)
+  toggle.title = label
+  toggle.innerHTML = icon(paused ? 'play' : 'pause')
+  $('#message').setAttribute('aria-live',paused ? 'polite' : 'off')
+}
+function advanceFromFilm() {
+  if(current===0 && canRun()) changeSlide(1)
+}
+function guardBuffering() {
+  if(current!==0 || !canRun()) return
+  clearTimeout(timer)
+  timer = setTimeout(advanceFromFilm,10000)
+}
+function syncShow() {
+  const request = ++generation
+  clearTimeout(timer)
+  if(current!==0 || !canRun()) film.pause()
+  if(!canRun()) return
+  if(current!==0) {
+    timer = setTimeout(()=>changeSlide(current+1),photoTime)
+    return
+  }
+  if(film.error || film.ended) return advanceFromFilm()
+  if(film.paused || film.readyState<3) guardBuffering()
+  film.play()?.catch(()=>{
+    // Late play rejections must not interrupt a manually selected slide.
+    if(request===generation) advanceFromFilm()
+  })
+}
+film.addEventListener('ended',advanceFromFilm)
+film.addEventListener('error',advanceFromFilm)
+film.addEventListener('waiting',guardBuffering)
+film.addEventListener('playing',()=>{
+  if(current!==0 || !canRun()) film.pause()
+  else clearTimeout(timer)
+})
+toggle.addEventListener('click',()=>{
+  paused = !paused
+  updateToggle()
+  syncShow()
+})
+motion.addEventListener('change',()=>{
+  paused = motion.matches
+  updateToggle()
+  syncShow()
+})
+document.addEventListener('visibilitychange',syncShow)
+if('IntersectionObserver' in window) {
+  new IntersectionObserver(([entry])=>{
+    if(inView===entry.isIntersecting) return
+    inView = entry.isIntersecting
+    syncShow()
+  }).observe(hero)
+}
 function changeSlide(i) {
+  const previous = current
   current = (i + slides.length) % slides.length
+  if(current===0 && film.error) current = previous===1 ? slides.length-1 : 1
+  if(current===0) film.currentTime = 0
   const [title, accent, intro, label] = slides[current]
-  $$('.slides img').forEach((img,n) => img.classList.toggle('shown', n===current))
+  media.forEach((el,n) => el.classList.toggle('shown', n===current))
   $$('[data-slide]').forEach((b,n) => b.setAttribute('aria-pressed', n===current))
   $('h1 span').textContent = title
   $('h1 em').textContent = accent
   $('#intro').textContent = intro
   $('#explore span').textContent = label
-  $('#message').classList.remove('reveal')
-  requestAnimationFrame(()=>requestAnimationFrame(()=>$('#message').classList.add('reveal')))
+  const filmButton = $('[data-action=film]')
+  const kind = current===0 ? 'expand' : 'play'
+  filmButton.querySelector('i').dataset.icon = kind
+  filmButton.querySelector('i').innerHTML = icon(kind)
+  filmButton.querySelector('span').textContent = current===0 ? 'Ampliar' : 'Ver vídeo'
+  filmButton.setAttribute('aria-label', current===0 ? 'Ampliar vídeo' : 'Ver vídeo')
+  if(slides[previous]!==slides[current]){
+    $('#message').classList.remove('reveal')
+    requestAnimationFrame(()=>requestAnimationFrame(()=>$('#message').classList.add('reveal')))
+  }
+  syncShow()
 }
+updateToggle()
+syncShow()
 let origin
 $('.hero').addEventListener('touchstart', ev => {origin = ev.touches.length===1 ? ev.touches[0] : null}, {passive:true})
 $('.hero').addEventListener('touchend', ev => {
@@ -234,7 +321,10 @@ function openPanel(title,markup,kind='drawer'){
   panel.className=kind
   panel.querySelector('.inside').innerHTML=`<div class="row panel-head"><h2 id="dialog-title">${e(title)}</h2>
     <button class="icon" aria-label="Fechar" data-action="close" autofocus>${icon('x')}</button></div>${markup}`
-  if(!panel.open) panel.showModal()
+  if(!panel.open) {
+    panel.showModal()
+    syncShow()
+  }
   panel.scrollTop=0
   panel.querySelector('[data-action=close]').focus({preventScroll:true})
 }
@@ -243,7 +333,10 @@ function closePanel(){
 }
 panel.addEventListener('click',event=>{if(event.target===panel) closePanel()})
 panel.addEventListener('close',()=>{
-  if(!panel.open) panel.querySelector('.inside').replaceChildren()
+  if(!panel.open) {
+    panel.querySelector('.inside').replaceChildren()
+    syncShow()
+  }
 })
 function contact(msg='Olá! Gostaria de ajuda para escolher produtos para o meu carro.',text='Falar no WhatsApp'){
   return `<a href="${whatsapp(msg)}" ${external} class="secondary">${icon('wa')}${text}</a>`

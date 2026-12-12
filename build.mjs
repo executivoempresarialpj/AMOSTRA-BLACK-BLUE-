@@ -41,6 +41,7 @@ const samplePhotoIds = [
 await mkdir('dist/fotos-amostra', { recursive: true })
 await Promise.all([
   exportMedia('assets/hero.mp4', 'loja/black-blue.mp4'),
+  exportMedia('assets/hero-final.png', 'loja/abertura.png'),
   ...samplePhotoIds.map(id => exportMedia('assets/products/' + id + '.webp', 'fotos-amostra/' + id + '.webp'))
 ])
 

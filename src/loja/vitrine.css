@@ -58,6 +58,7 @@ svg{width:22px;height:22px;flex:none;pointer-events:none}
 .slides{z-index:-1;pointer-events:none}
 .slides img{opacity:0;object-fit:cover;object-position:28% center;transform:scale(1.04);transition:opacity .65s,transform 1.2s cubic-bezier(.26,.58,.2,1)}
 .slides img{left:4%;right:auto}
+.slides video{position:absolute;inset:0 0 0 auto;width:65%;height:100%;object-fit:cover;opacity:0;transition:opacity .65s;mask-image:linear-gradient(90deg,transparent,#000 21%)}
 .slides .shown{opacity:1;transform:scale(1)}
 .slides::after{content:'';background:linear-gradient(90deg,#020407e6 0%,#030509bf 20%,#020409c2 36%,transparent 60%),linear-gradient(0deg,#01040ad9,transparent 28%)}
 .hero-inner{min-height:clamp(530px,41.5vw,750px);display:flex;flex-direction:column;justify-content:center;position:relative;padding-block:clamp(55px,4vw,80px) clamp(92px,6.9vw,140px)}
@@ -70,9 +71,10 @@ h1 em,.story em{color:#237aff;background:linear-gradient(170deg,#449bff 8%,#1a70
 #intro,.story p:not(.kicker){max-width:26em;line-height:1.6;color:#ccd2dd;font-size:clamp(1rem,1.24vw,1.26rem)}
 .ctas{gap:32px;margin-top:30px}
 .ctas .primary{min-height:54px;padding:0 26px}
-.play{min-height:48px}
+.play{min-height:48px;white-space:nowrap}
 .play i{border-radius:50%;width:37px;height:37px;border:1px solid #ffffff70;background:#10131a88;transition:border-color .2s,background .2s}
 .play svg{width:16px;fill:currentColor}
+.play [data-icon=expand] svg{fill:none;width:18px}
 .play:hover i{background:var(--blue);border-color:var(--blue)}
 .hero-foot{position:absolute;bottom:26px;left:0;right:0}
 .steps{gap:6px}
@@ -83,6 +85,7 @@ h1 em,.story em{color:#237aff;background:linear-gradient(170deg,#449bff 8%,#1a70
 .direction{gap:10px}
 .ring{background:#070b1159;border:1px solid #ffffff4a;backdrop-filter:blur(8px)}
 .ring svg{width:20px}
+.ring[data-action=toggleShow] svg{width:16px;fill:currentColor}
 @keyframes enter{from{opacity:.3;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 .reveal{animation:enter .42s ease-out}
 .category,.catalog,.contacts,.focus{padding-block:44px}
@@ -228,6 +231,9 @@ dialog.drawer{width:min(100%,478px);max-width:100%;margin:0 0 0 auto;height:100d
 .summary .note{margin:0}
 .toast{position:fixed;z-index:20;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;translate:-50% 0;padding:14px 18px;max-width:min(92vw,500px);width:max-content;background:#192333;box-shadow:0 8px 34px #000a;border:1px solid #334762;border-radius:12px;gap:18px;font-size:.9rem;animation:enter .24s ease;overflow-wrap:anywhere}
 .toast button{color:#8ebfff;white-space:nowrap;font-weight:700}
+@media(min-width:701px) and (max-width:1290px), (min-width:2050px){
+  .slides video{object-fit:contain;mask-image:linear-gradient(90deg,transparent,#000 16%),linear-gradient(transparent,#000 7% 93%,transparent);mask-composite:intersect}
+}
 @media(max-width:1120px){
   :root{--gap:4vw;--bar:74px}
   .brand{gap:8px;font-size:1.65rem}.brand img{width:47px;height:47px}.brand small{font-size:.48rem}
@@ -239,6 +245,7 @@ dialog.drawer{width:min(100%,478px);max-width:100%;margin:0 0 0 auto;height:100d
   #picks{grid-auto-columns:calc((100% - 16px)/2)}
 }
 @media(max-width:960px){
+  .slides video{width:62%;object-fit:contain;mask-image:linear-gradient(90deg,transparent,#000 22%)}
   .menu{display:flex}#links,.top-chat{display:none}
   .hero-inner{min-height:475px}.slides img{left:0;object-position:58% center}
   .slides::after{background:linear-gradient(90deg,#010309fa,#02050adb 34%,transparent 76%),linear-gradient(0deg,#000b,transparent 30%)}
@@ -258,13 +265,15 @@ dialog.drawer{width:min(100%,478px);max-width:100%;margin:0 0 0 auto;height:100d
   .actions{margin-right:-7px}.actions .icon{width:39px}.actions svg{width:20px;height:20px}.badge{top:1px;right:0}
   .hero-inner{min-height:auto;padding-block:clamp(195px,54vw,330px) 76px}
   .hero{background:#030507}
+  .slides video{inset:0 0 auto;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;mask-image:linear-gradient(#000 84%,transparent)}
+  .hero #intro{min-height:4.5em;display:flex;align-items:center}
   .slides img{left:0;height:clamp(265px,74vw,460px);object-position:84% 45%}
   .slides::after{background:linear-gradient(0deg,#030507 1%,#030507db 14%,#03050766 30%,transparent 60%);height:clamp(266px,74vw + 1px,461px)}
   .kicker{font-size:.72rem;gap:10px;letter-spacing:.15em}
   .speed,h2 .speed{width:5px;box-shadow:-7px 0 #125eea,-14px 0 #143e93;margin-left:16px}
-  h1{font-size:clamp(2.4rem,15.7vw,5.1rem);margin:13px 0 17px}
+  h1{font-size:clamp(2.4rem,15.7vw,5.1rem);margin:13px 0 9px}
   #intro{font-size:1rem;max-width:26em;line-height:1.5}
-  .ctas{gap:25px;margin-top:21px}.ctas .primary{min-height:49px;font-size:.9rem;padding:0 18px}
+  .ctas{gap:20px;margin-top:13px}.ctas .primary{min-height:49px;font-size:.9rem;padding:0 18px}
   .play{font-size:.9rem;gap:8px}.play i{width:33px;height:33px}
   .hero-foot{bottom:15px}.ring{width:40px;height:40px}.direction{gap:8px}
   .steps button{width:24px}.steps button[aria-pressed=true]{width:42px}
@@ -300,7 +309,7 @@ dialog.drawer{width:min(100%,478px);max-width:100%;margin:0 0 0 auto;height:100d
   .primary,.secondary{padding-inline:14px}
 }
 @media(max-width:389px){
-  .actions .icon{width:36px}.ctas{gap:16px}.ctas .primary{padding:0 13px}
+  .actions .icon{width:36px}.ctas{gap:13px}.ctas .primary{padding:0 12px}
   .card-body{padding:10px 8px}.buy strong{font-size:.95rem}.add{width:36px;height:38px}
   .field{font-size:.81rem;padding:0 9px}.field input::placeholder{font-size:.82rem}
   #produtos .link svg{display:none}.heading{gap:7px}h2{font-size:1.66rem}
@@ -312,6 +321,9 @@ dialog.drawer{width:min(100%,478px);max-width:100%;margin:0 0 0 auto;height:100d
   .field:has(select)::after{top:15px}
 }
 @media(max-width:355px){
+  .steps{gap:5px}.steps button{width:19px}.steps button[aria-pressed=true]{width:34px}
+  .hero-foot .direction{gap:5px}
+  .ctas .primary,.play{font-size:.84rem}.play{gap:6px}
   .brand{font-size:1.2rem}.brand small{font-size:.35rem}.brand img{width:34px;height:34px}.ctas .primary svg{display:none}.tiles{grid-auto-columns:46%}
   .buy{flex-wrap:wrap}.buy strong{font-size:.885rem}.products{gap:8px}.field{font-size:.81rem}
   .inside{padding-inline:12px}.line .photo{width:40px}.line .del{width:29px}
