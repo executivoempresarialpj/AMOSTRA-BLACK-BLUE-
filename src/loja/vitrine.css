@@ -333,30 +333,30 @@ dialog.drawer{width:min(100%,478px);max-width:100%;margin:0 0 0 auto;height:100d
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
 
-/* Fotos Black Blue: enquadramento integral e centralizado, sem ampliar ou cortar. */
-.shot:has(.photo:not(.cover) img[src*="/loja/produtos/"]),
-.big-shot:has(.photo:not(.cover) img[src*="/loja/produtos/"]){
-  background:#030711;
+/* Os recortes do catálogo compartilham o fundo da vitrine. */
+.photo:not(.cover) img[src*="/loja/produtos/"] {
+  mix-blend-mode: normal;
+  filter: drop-shadow(0 4px 7px #000a);
 }
-.shot:has(.photo:not(.cover) img[src*="/loja/produtos/"])::before,
-.shot:has(.photo:not(.cover) img[src*="/loja/produtos/"])::after,
-.big-shot:has(.photo:not(.cover) img[src*="/loja/produtos/"])::before,
-.big-shot:has(.photo:not(.cover) img[src*="/loja/produtos/"])::after{display:none}
-.shot .photo:not(.cover):has(img[src*="/loja/produtos/"]){
-  display:flex;align-items:center;justify-content:center;
-  padding:12px 10px;overflow:hidden;
+
+.shot .photo:not(.cover):has(img[src*="/loja/produtos/"]) {
+  padding: 9px;
 }
-.big-shot .photo:not(.cover):has(img[src*="/loja/produtos/"]){
-  display:flex;align-items:center;justify-content:center;padding:18px;
+
+.big-shot .photo:not(.cover):has(img[src*="/loja/produtos/"]) {
+  padding: 16px;
 }
-.photo:not(.cover) img[src*="/loja/produtos/"]{
-  display:block;min-width:0;min-height:0;max-width:100%;max-height:100%;
-  object-fit:contain;object-position:50% 50%;mix-blend-mode:normal;
+
+.shot .photo:not(.cover) img[src*="/loja/produtos/"] {
+  transform: none;
 }
-.shot .photo:not(.cover) img[src*="/loja/produtos/"]{
-  width:100%;height:100%;transform:none;
-}
-@media(max-width:600px){
-  .shot .photo:not(.cover):has(img[src*="/loja/produtos/"]){padding:10px 7px}
-  .big-shot .photo:not(.cover):has(img[src*="/loja/produtos/"]){padding:12px}
+
+@media (max-width: 600px) {
+  .shot .photo:not(.cover):has(img[src*="/loja/produtos/"]) {
+    padding: 6px 6px 16px;
+  }
+
+  .big-shot .photo:not(.cover):has(img[src*="/loja/produtos/"]) {
+    padding: 9px;
+  }
 }
