@@ -616,7 +616,9 @@ html:has(.large){overflow:hidden}
 a .whatsapp-logo{width:22px;height:22px;fill:currentColor}
 .ways a .whatsapp-logo{width:28px;height:28px}
 @media(min-width:701px) and (orientation:landscape){
-  .slide-film{inset:0;padding:0}
+  .slide-film,.slide-photo{inset:0;padding:0}
+  .slide-photo img{object-fit:cover;object-position:62% 52%}
+  .slide-photo::after{background:linear-gradient(90deg,#020509ed,#020509b8 23%,#02050952 43%,transparent 62%),linear-gradient(0deg,#020509be,transparent 24%)}
   .slide-film video{position:absolute;inset:0;height:100%;object-fit:cover;border-radius:0;box-shadow:none}
   .slide-film::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#020509ed,rgba(2,5,9,.68) 34%,transparent 76%),linear-gradient(transparent 65%,#020509ac)}
 }
