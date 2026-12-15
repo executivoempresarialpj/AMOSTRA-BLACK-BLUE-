@@ -42,6 +42,7 @@ const slides = [
 ]
 const hero = $('.hero')
 const heroFilm = $('#hero-film')
+const filmIndex = 1
 const mobileCover = matchMedia('(max-width:700px)')
 const coverVideo = () => './loja/filmes/capa' + (mobileCover.matches ? '-m' : '') + '.mp4'
 const media = $$('.slides .slide')
@@ -61,15 +62,15 @@ function updateToggle() {
   $('#message').setAttribute('aria-live',paused ? 'polite' : 'off')
 }
 function advanceFilm() {
-  if(current===0 && canRun()) changeSlide(1)
+  if(current===filmIndex && canRun()) changeSlide(current+1)
 }
 function syncShow() {
   syncClips()
   clearTimeout(timer)
   const request = ++playbackRequest
-  if(current!==0 || !canRun()) heroFilm.pause()
+  if(current!==filmIndex || !canRun()) heroFilm.pause()
   if(!canRun()) return
-  if(current!==0) {
+  if(current!==filmIndex) {
     timer = setTimeout(()=>changeSlide(current+1),8000)
     return
   }
@@ -77,7 +78,7 @@ function syncShow() {
   // Leave time to see the poster if autoplay is blocked or the video stalls.
   timer = setTimeout(advanceFilm,12000)
   heroFilm.play()?.catch(()=>{
-    if(request===playbackRequest && current===0 && canRun()) {
+    if(request===playbackRequest && current===filmIndex && canRun()) {
       clearTimeout(timer)
       timer = setTimeout(advanceFilm,6500)
     }
@@ -85,7 +86,7 @@ function syncShow() {
 }
 heroFilm.addEventListener('ended',advanceFilm)
 heroFilm.addEventListener('playing',()=>{
-  if(current!==0 || !canRun()) heroFilm.pause()
+  if(current!==filmIndex || !canRun()) heroFilm.pause()
 })
 toggle.addEventListener('click',()=>{
   paused = !paused
@@ -108,7 +109,7 @@ if('IntersectionObserver' in window) {
 function changeSlide(i) {
   const previous = current
   current = (i + slides.length) % slides.length
-  if(current===0 && previous!==0 && heroFilm.readyState) heroFilm.currentTime=0
+  if(current===filmIndex && previous!==filmIndex && heroFilm.readyState) heroFilm.currentTime=0
   const [title, accent, intro, label] = slides[current]
   media.forEach((el,n) => el.classList.toggle('shown', n===current))
   $$('[data-slide]').forEach((b,n) => b.setAttribute('aria-pressed', n===current))
@@ -117,8 +118,8 @@ function changeSlide(i) {
   $('#intro').textContent = intro
   $('#explore span').textContent = label
   const filmButton = $('[data-action=film]')
-  const filmLabel = current===0 ? 'Ampliar vídeo' : 'Ver vídeo'
-  const filmIcon = current===0 ? 'expand' : 'play'
+  const filmLabel = current===filmIndex ? 'Ampliar vídeo' : 'Ver vídeo'
+  const filmIcon = current===filmIndex ? 'expand' : 'play'
   filmButton.querySelector('span').textContent = filmLabel
   filmButton.querySelector('i').dataset.icon = filmIcon
   filmButton.querySelector('i').innerHTML = icon(filmIcon)
