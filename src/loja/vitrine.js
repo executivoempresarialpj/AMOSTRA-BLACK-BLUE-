@@ -35,24 +35,17 @@ const icons = {
 const icon = name => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[name]}"/></svg>`
 $$('[data-icon]').forEach(el => el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon)))
 
-const introSlide = ['Brilho de','outro nível.',$('#intro').textContent,'Explorar produtos','']
 const slides = [
-  introSlide, // Original film
-  introSlide, // First photo
-  ['Lavagem','caprichada.','Da poeira do dia a dia à sujeira pesada, encontre o lava-autos para o seu carro.','Ver produtos','Lavagem'],
-  ['Cuidado','por dentro.','Do painel aos bancos, escolha os produtos para limpar e conservar o interior do carro.','Ver produtos','Limpeza interna']
+  [$('.hero h1 span').textContent,$('.hero h1 em').textContent,$('#intro').textContent,$('#explore span').textContent,''],
+  ['Limpeza','e proteção','Confira desengraxantes, limpadores, ceras e outros produtos para cuidar do seu veículo.','Ver catálogo',''],
+  ['Fluidos para','radiador','Veja os fluidos e aditivos para o sistema de arrefecimento do seu veículo.','Ver arrefecimento','Arrefecimento']
 ]
 const hero = $('.hero')
-const film = $('.slides video')
-const media = $$('.slides > *')
+const media = $$('.slides .slide')
 const toggle = $('[data-action=toggleShow]')
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
-const photoTime = 5000
 let current = 0, paused = motion.matches, inView = true
-let timer, generation = 0
-film.poster=matchMedia('(max-width:700px)').matches?'./loja/filmes/capa-m.webp':'./loja/filmes/capa.webp'
-film.muted = true
-film.playsInline = true
+let timer
 
 function canRun() {
   return !paused && inView && !document.hidden && !panel.open
@@ -64,38 +57,11 @@ function updateToggle() {
   toggle.innerHTML = icon(paused ? 'play' : 'pause')
   $('#message').setAttribute('aria-live',paused ? 'polite' : 'off')
 }
-function advanceFromFilm() {
-  if(current===0 && canRun()) changeSlide(1)
-}
-function guardBuffering() {
-  if(current!==0 || !canRun()) return
-  clearTimeout(timer)
-  timer = setTimeout(advanceFromFilm,10000)
-}
 function syncShow() {
   syncClips()
-  const request = ++generation
   clearTimeout(timer)
-  if(current!==0 || !canRun()) film.pause()
-  if(!canRun()) return
-  if(current!==0) {
-    timer = setTimeout(()=>changeSlide(current+1),photoTime)
-    return
-  }
-  if(film.error || film.ended) return advanceFromFilm()
-  if(film.paused || film.readyState<3) guardBuffering()
-  film.play()?.catch(()=>{
-    // Late play rejections must not interrupt a manually selected slide.
-    if(request===generation) advanceFromFilm()
-  })
+  if(canRun()) timer = setTimeout(()=>changeSlide(current+1),8000)
 }
-film.addEventListener('ended',advanceFromFilm)
-film.addEventListener('error',advanceFromFilm)
-film.addEventListener('waiting',guardBuffering)
-film.addEventListener('playing',()=>{
-  if(current!==0 || !canRun()) film.pause()
-  else clearTimeout(timer)
-})
 toggle.addEventListener('click',()=>{
   paused = !paused
   updateToggle()
@@ -117,22 +83,14 @@ if('IntersectionObserver' in window) {
 function changeSlide(i) {
   const previous = current
   current = (i + slides.length) % slides.length
-  if(current===0 && film.error) current = previous===1 ? slides.length-1 : 1
-  if(current===0) film.currentTime = 0
   const [title, accent, intro, label] = slides[current]
   media.forEach((el,n) => el.classList.toggle('shown', n===current))
   $$('[data-slide]').forEach((b,n) => b.setAttribute('aria-pressed', n===current))
-  $('h1 span').textContent = title
-  $('h1 em').textContent = accent
+  $('.hero h1 span').textContent = title
+  $('.hero h1 em').textContent = accent
   $('#intro').textContent = intro
   $('#explore span').textContent = label
-  const filmButton = $('[data-action=film]')
-  const kind = current===0 ? 'expand' : 'play'
-  filmButton.querySelector('i').dataset.icon = kind
-  filmButton.querySelector('i').innerHTML = icon(kind)
-  filmButton.querySelector('span').textContent = current===0 ? 'Ampliar' : 'Ver vídeo'
-  filmButton.setAttribute('aria-label', current===0 ? 'Ampliar vídeo' : 'Ver vídeo')
-  if(slides[previous]!==slides[current]){
+  if(previous!==current){
     $('#message').classList.remove('reveal')
     requestAnimationFrame(()=>requestAnimationFrame(()=>$('#message').classList.add('reveal')))
   }
@@ -301,12 +259,12 @@ activePage()
 
 // The panel controls inventory, names, photo framing and prices.
 const portraits = [
-  ['Lavagem','Lavagem','Remover sujeira da pintura'],
-  ['Proteção e brilho','Proteção e brilho','Proteger a pintura e realçar o brilho'],
-  ['Limpeza interna','Interior','Limpar bancos e revestimentos'],
-  ['Pneus e acabamento','Pneus','Cuidar dos pneus e borrachas'],
-  ['Vidros','Vidros','Limpar os vidros'],
-  ['Plásticos','Plásticos','Renovar as peças plásticas']
+  ['Lavagem','Produtos para lavagem','Remover sujeira da pintura','2776'],
+  ['Proteção e brilho','Proteção e brilho','Proteger a pintura e realçar o brilho','2827-foto'],
+  ['Limpeza interna','Interior','Limpar bancos e revestimentos','2695'],
+  ['Pneus e acabamento','Pneus','Cuidar dos pneus e borrachas','2704'],
+  ['Vidros','Vidros','Limpar os vidros','2766'],
+  ['Plásticos','Plásticos','Renovar as peças plásticas','2707']
 ]
 let products=[], categories=[], favorites = new Set(), cart = new Map()
 let ready=false, failed=false, demo=false, limit=12, currentItem, quantity=1, pendingCategory=''
@@ -336,13 +294,14 @@ function sync(persist=true) {
     localStorage.setItem('blackblue-favorites',JSON.stringify([...favorites]))
   } catch { /* The selection still works in memory. */ }
 }
+const photoSource = value => /^(https:\/\/|\.\/|\/(?!\/)|assets\/)/i.test(value||'') ? value : ''
 function renderCategories(){
-  const tiles=portraits.map(([name,short],idx)=>({cat:categories.find(c=>normalize(c)===normalize(name)),short,idx})).filter(v=>v.cat)
+  const tiles=portraits.map(([name,short,,image])=>({cat:categories.find(c=>normalize(c)===normalize(name)),short,image})).filter(v=>v.cat)
   categories.forEach(cat=>{
-    if(tiles.length<6 && !tiles.some(t=>t.cat===cat)) tiles.push({cat,short:cat,idx:-1})
+    if(tiles.length<6 && !tiles.some(t=>t.cat===cat)) tiles.push({cat,short:cat,src:products.find(p=>p.category===cat && photoSource(p.image))?.image})
   })
-  $('#tiles').innerHTML=tiles.map(({cat,short,idx})=>`<button class="tile" data-category="${e(cat)}" aria-label="${e(cat)}" aria-pressed="false">
-    <i class="tile-art" style="${idx<0?'background:url(./loja/brilho.webp) 80% center/cover':'--x:'+([.6,50,99.4][idx%3])+'%;--y:'+(idx<3?1:99)+'%'}"></i>
+  $('#tiles').innerHTML=tiles.map(({cat,short,image,src})=>`<button class="tile" data-category="${e(cat)}" aria-label="${e(cat)}" aria-pressed="false">
+    ${image||src?`<img class="tile-art" src="${e(src||'./loja/produtos/'+image+'.webp')}" alt="" loading="lazy" width="200" height="160">`:''}
     <span>${e(short)}</span></button>`).join('')
   filter.innerHTML='<option value="">Categorias</option>'+categories.map(c=>`<option value="${e(c)}">${e(c)}</option>`).join('')
   $('#categorias').hidden=!tiles.length
@@ -350,7 +309,7 @@ function renderCategories(){
 function photo(p,{framed=false,eager=false}={}){
   const fit=framed && p.photoFit==='cover'
   const pos=/^\d+(?:\.\d+)?% \d+(?:\.\d+)?%$/.test(p.photoPosition) ? p.photoPosition : '50% 50%'
-  const src=/^(https:\/\/|\.\/|\/(?!\/)|assets\/)/i.test(p.image||'') ? p.image : ''
+  const src=photoSource(p.image)
   return `<span class="photo${fit?' cover':''}">${src?`<img src="${e(src)}" alt="${e(label(p))}" loading="${eager?'eager':'lazy'}" decoding="async" style="object-position:${fit?pos:'50% 50%'}">`:'<span class="unavailable">Sem foto</span>'}</span>`
 }
 document.addEventListener('error',ev=>{
@@ -802,7 +761,7 @@ function privacy(){
 const actions={
   menu:()=>openPanel('Menu',`<div class="stack"><nav>${$$('#links a').map(a=>`<a href="${a.hash}" data-action="close">${a.textContent}</a>`).join('')}<a href="#ofertas" data-action="close" ${$('#ofertas').hidden?'hidden':''}>Em destaque</a></nav>${contact()}</div>`),
   close:closePanel, prev:()=>changeSlide(current-1),next:()=>changeSlide(current+1),
-  film:()=>openPanel('Black Blue',`<video src="${e(film.currentSrc || './loja/filmes/capa.mp4')}" controls muted autoplay playsinline aria-label="Apresentação da Black Blue"></video>`,'film'),
+  film:()=>openPanel('Black Blue',`<video src="${e(matchMedia('(max-width:700px)').matches?'./loja/filmes/capa-m.mp4':'./loja/filmes/capa.mp4')}" controls muted autoplay playsinline aria-label="Apresentação da Black Blue"></video>`,'film'),
   play:playClip,sound:toggleSound,expand:expandClip,
   search:()=>{$('#produtos').scrollIntoView({behavior:'instant'});query.focus({preventScroll:true})},
   zoom:()=>{
