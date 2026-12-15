@@ -6,6 +6,17 @@ const filter = $('#filter')
 const order = $('#order')
 const currency = new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'})
 const money = value => currency.format(value)
+const pixDiscount = 9
+const reais = cents => money(cents / 100)
+function prices(p, qty=1){
+  const card = Math.round(p.price * 100)
+  const pix = Math.round(card * (100 - pixDiscount) / 100)
+  return {pix:pix * qty, card:card * qty}
+}
+function priceBlock({pix,card}){
+  return `<span class="prices"><b>${reais(pix)}</b><span class="pix-label">no Pix · ${pixDiscount}% off</span>
+    <span class="credit"><b>${reais(card)}</b> no cartão parcelado sem juros</span></span>`
+}
 const e = value => String(value ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 const normalize = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'')
 const whatsapp = message => 'https://wa.me/5579996551400?text=' + encodeURIComponent(message)
@@ -325,7 +336,7 @@ function sync(persist=true) {
   $('[data-faves]').textContent=favorites.size
   catalogCart.hidden = !count || !catalogVisible
   $('[data-cart-items]').textContent = `· ${count}`
-  $('[data-cart-amount]').textContent = totalPrice()
+  $('[data-cart-amount]').textContent = reais(totals().pix)+' no Pix'
   products.forEach(updateCard)
   if(!persist || !ready || failed) return
   try {
@@ -377,7 +388,7 @@ function card(p){
       <h3><button ${show}>${e(p.name)}</button></h3>
       ${descriptionText(p)?`<p class="desc">${e(descriptionText(p))}</p>`:''}
       <div class="buy">
-        <strong>${money(p.price)}</strong>
+        ${priceBlock(prices(p))}
         <button class="icon add" data-action="add" data-i="${p.index}" aria-label="Adicionar ${e(label(p))} ao carrinho">${icon('plus')}<span class="in-cart" hidden></span></button>
       </div>
       <button class="details" ${show}>Ver detalhes ${icon('right')}</button>
@@ -386,7 +397,7 @@ function card(p){
 }
 function mini(p,eager=false){
   return `<button class="mini" data-action="detail" data-i="${p.index}">
-    ${photo(p,{eager})}<span><strong>${e(p.name)}</strong><small>${p.volume?e(p.volume)+' · ':''}${money(p.price)}${sample(p)?' · Amostra':''}</small></span>${icon('right')}</button>`
+    ${photo(p,{eager})}<span><strong>${e(p.name)}</strong><small>${e(p.volume)}${sample(p)?' · Amostra':''}</small>${priceBlock(prices(p))}</span>${icon('right')}</button>`
 }
 const fold=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
 function near(a,b){
@@ -641,7 +652,7 @@ panel.addEventListener('close',()=>{
     syncShow()
   }
 })
-function contact(msg='Olá! Gostaria de ajuda para escolher produtos para o meu carro.',text='Falar no WhatsApp'){
+function contact(msg='Gostaria de ajuda para escolher produtos para o meu carro.',text='Falar no WhatsApp'){
   return `<a href="${whatsapp(msg)}" ${external} class="secondary">${icon('wa')}${text}</a>`
 }
 function guide(showAll){
@@ -683,7 +694,7 @@ function detail(p){
   currentItem=p
   quantity=1
   const related=products.filter(r=>r!==p).sort((a,b)=>Number(b.category===p.category)-Number(a.category===p.category)).slice(0,3)
-  const message=`Olá! Gostaria de consultar ${label(p)}. Poderiam confirmar o preço, a disponibilidade e as condições de entrega?`
+  const message=`Gostaria de consultar ${label(p)}. Poderiam confirmar o preço, a disponibilidade e as condições de entrega?`
   const image=photo(p,{framed:true,eager:true})
   openPanel('Produto', `
     ${fromCart?'<button class="link back-to-cart" data-action="cart">Voltar ao carrinho</button>':''}
@@ -707,11 +718,11 @@ function detail(p){
         </section>
         <div class="purchase">
           <div class="row purchase-line">
-            <div><small>Preço unitário</small><strong class="detail-price">${money(p.price)}</strong></div>
+            <div data-detail-subtotal>${priceBlock(prices(p))}</div>
             <div><small>Quantidade</small>${stepper(p,quantity,'detail')}</div>
           </div>
           ${sample(p)?'<small class="muted">Preço de amostra.</small>':''}
-          <button data-action="addMany" class="primary">${icon('bag')}<span>Adicionar ao carrinho</span><strong data-detail-subtotal>${money(p.price)}</strong></button>
+          <button data-action="addMany" class="primary">${icon('bag')}<span>Adicionar ao carrinho</span></button>
           ${contact(message,'Tirar dúvidas no WhatsApp')}
         </div>
       </div>
@@ -730,13 +741,27 @@ function add(p,n=1){
   notify(old+n>99?'Limite de 99 unidades por produto.':`${p.name} adicionado ao carrinho`,true)
 }
 const selected=()=>products.filter(p=>cart.has(p.id))
-function subtotal(p){
-  return Math.round(p.price*100)*cart.get(p.id)
+function totals(){
+  return selected().reduce((sum,p)=>{
+    const item=prices(p,cart.get(p.id))
+    return {pix:sum.pix+item.pix,card:sum.card+item.card}
+  },{pix:0,card:0})
 }
-const totalPrice=()=>money(selected().reduce((sum,p)=>sum+subtotal(p),0)/100)
 function quote(){
-  const lines=selected().map(p=>`• ${cart.get(p.id)} × ${label(p)}${sample(p)?' (amostra)':''} — ${money(p.price)} cada | ${money(subtotal(p)/100)}`)
-  return `Olá, Black Blue! Gostaria de um orçamento para os itens abaixo.\n\n${lines.join('\n')}\n\nTotal estimado de ${totalPrice()}.\nPoderiam confirmar os preços, a disponibilidade, o prazo de entrega e as formas de pagamento?`
+  const lines=selected().map(p=>{
+    const qty=cart.get(p.id)
+    const item=prices(p,qty)
+    return `• ${qty} × ${label(p)}${sample(p)?' (amostra)':''} — ${reais(item.pix)} no Pix ou ${reais(item.card)} no cartão`
+  })
+  const sum=totals()
+  return `Gostaria de um orçamento para os itens abaixo.
+
+${lines.join('\n')}
+
+Total no Pix (${pixDiscount}% de desconto): ${reais(sum.pix)}
+Total no cartão parcelado sem juros: ${reais(sum.card)}
+
+Poderiam confirmar a disponibilidade e o prazo de entrega?`
 }
 function renderCart(){
   const list=selected()
@@ -747,8 +772,9 @@ function renderCart(){
   const rows=list.map(p=>`<div class="line" data-line="${p.index}">
     ${photo(p)}<div class="line-copy"><button class="line-title" data-action="detail" data-i="${p.index}">${e(p.name)}</button>
       ${p.volume?`<small>${e(p.volume)}</small>`:''}
-      <small>${money(p.price)} por unidade${sample(p)?' · Amostra':''}</small>
-      <div class="row">${stepper(p,cart.get(p.id),'cart')}<strong data-subtotal>${money(subtotal(p)/100)}</strong></div>
+      ${sample(p)?'<small>Amostra</small>':''}
+      <div data-subtotal>${priceBlock(prices(p,cart.get(p.id)))}</div>
+      <div class="row">${stepper(p,cart.get(p.id),'cart')}</div>
     </div>
     <button class="icon del" data-action="remove" data-i="${p.index}" aria-label="Remover ${e(label(p))}">${icon('trash')}</button>
   </div>`).join('')
@@ -757,7 +783,7 @@ function renderCart(){
     <section class="summary" aria-label="Resumo do orçamento">
     <h3>Resumo do orçamento</h3>
     <div class="row muted"><span>Entrega</span><span>A consultar</span></div>
-    <div class="row"><strong>Total estimado</strong><strong data-sum>${totalPrice()}</strong></div>
+    <div>Total estimado<div data-sum>${priceBlock(totals())}</div></div>
     <a id="quote" class="primary" href="${whatsapp(quote())}" ${external}>${icon('wa')}Pedir orçamento</a>
     <button class="secondary" data-action="copy">${icon('copy')}Copiar orçamento</button>
     <p id="result" class="muted" role="status" hidden></p>
@@ -774,13 +800,13 @@ function adjust(p,context,delta){
   if(context==='cart'){
     cart.set(p.id,qty)
     sync()
-    root.querySelector('[data-subtotal]').textContent=money(subtotal(p)/100)
-    $('[data-sum]').textContent=totalPrice()
+    root.querySelector('[data-subtotal]').innerHTML=priceBlock(prices(p,qty))
+    $('[data-sum]').innerHTML=priceBlock(totals())
     $('#quote').href=whatsapp(quote())
     $('#result').hidden=true
   }else{
     quantity=qty
-    $('[data-detail-subtotal]').textContent=money(Math.round(p.price*100)*qty/100)
+    $('[data-detail-subtotal]').innerHTML=priceBlock(prices(p,qty))
   }
 }
 async function copyCart(){

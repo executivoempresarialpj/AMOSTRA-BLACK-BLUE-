@@ -491,7 +491,7 @@ dialog.drawer{width:min(100%,478px);max-width:100%;margin:0 0 0 auto;height:100d
 .line-title{font-weight:800;text-align:left;overflow-wrap:anywhere}
 .line-title:hover{color:var(--light)}
 .line-copy small{color:#aabbcf}
-.line-copy [data-subtotal]{white-space:nowrap}
+
 .summary{margin:0;padding:16px;gap:11px;position:sticky;top:78px}
 .summary h3{font-size:1.16rem;margin-bottom:2px}
 .summary .link{justify-self:center}
@@ -615,6 +615,38 @@ html:has(.large){overflow:hidden}
 
 a .whatsapp-logo{
   width:26px;height:26px;padding:4px;
-  background:#25d366;border-radius:50%;color:white;fill:white;
+  background:#1262ee;border-radius:50%;color:white;fill:white;
 }
-.ways a .whatsapp-logo{width:40px;height:40px;padding:6px;background:#25d366}
+.ways a .whatsapp-logo{width:40px;height:40px;padding:6px;background:#1262ee}
+@media(min-width:701px) and (orientation:landscape){
+  .slide-film{inset:0;padding:0}
+  .slide-film video{position:absolute;inset:0;height:100%;object-fit:cover;border-radius:0;box-shadow:none}
+  .slide-film::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#020509ed,rgba(2,5,9,.68) 34%,transparent 76%),linear-gradient(transparent 65%,#020509ac)}
+}
+.primary .whatsapp-logo{background:#0843b2;box-shadow:0 0 0 1px #ffffff65}
+.prices{display:grid;gap:3px;line-height:1.3;margin-top:6px;text-align:left}
+.prices>b{font-size:1.3rem;letter-spacing:-.035em;white-space:nowrap;color:#f5f9ff}
+.pix-label{font-size:.78rem;color:#86c2ff;font-weight:800}
+.credit{display:block;color:#b9c8dc;font-size:.8rem;font-weight:500;margin-top:3px;text-wrap:pretty}
+.credit b{white-space:nowrap;color:#d6e2f3}
+.buy{position:relative;display:block}
+.buy .add{position:absolute;right:0;top:14px}
+.buy .prices>b,.buy .pix-label{padding-right:45px}
+.mini .prices>b,.line .prices>b{font-size:1.05rem}
+.purchase-line{flex-wrap:wrap;align-items:center}
+.purchase-line>div:first-child{flex:1 1 155px}
+.purchase .primary{justify-content:center}
+.purchase .primary span{margin:0}
+.purchase .prices>b,.summary .prices>b{font-size:1.55rem}
+@media(max-width:700px){
+  .buy .prices>b{font-size:clamp(.94rem,4.45vw,1.2rem)}
+  .buy .pix-label{font-size:.71rem}
+  .buy .credit{font-size:.75rem}
+  .catalog-cart.primary{gap:6px;padding-inline:12px;font-size:.86rem}
+}
+@media(max-width:360px){
+  .buy .prices>b,.buy .pix-label{padding-right:36px}
+  .buy .add{width:33px;height:36px}
+  .buy .pix-label{font-size:.65rem}
+  .catalog-cart.primary{font-size:.76rem}
+}
