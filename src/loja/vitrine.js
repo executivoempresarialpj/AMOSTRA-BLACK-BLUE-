@@ -2,7 +2,7 @@ const $ = selector => document.querySelector(selector)
 const $$ = selector => [...document.querySelectorAll(selector)]
 const panel = $('#panel')
 const query = $('#query')
-const filter = $('#filter')
+let category=''
 const order = $('#order')
 const currency = new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'})
 const money = value => currency.format(value)
@@ -11,6 +11,11 @@ const normalize = value => String(value ?? '').normalize('NFD').replace(/[\u0300
 const whatsapp = message => 'https://wa.me/5579996551400?text=' + encodeURIComponent(message)
 const external = 'target="_blank" rel="noopener noreferrer"'
 const icons = {
+  home:'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',
+  videos:'M3 5h18v14H3ZM10 9l5 3-5 3Z',
+  mute:'M3 9h4l5-4v14l-5-4H3ZM16 10l5 5m-5 0 5-5',
+  sound:'M3 9h4l5-4v14l-5-4H3ZM16 8q4 4 0 8M19 5q7 7 0 14',
+  addBag:'M4 7h15l1 13H4L4 7ZM9 8V6a3 3 0 0 1 6 0v2m-3 3v6m-3-3h6',
   bag:'M5 7h14l1.1 12a2 2 0 0 1-2 2H5.9a2 2 0 0 1-2-2L5 7ZM8.5 9V6a3.5 3.5 0 0 1 7 0v3',
   search:'M17.5 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Zm-2 5.2 5.6 5.6',
   heart:'M12 21 3.4 12.4C-1.8 6.6 5.9-1 11.5 5.1l.5.6.5-.6c5.6-6.1 13.3 1.5 8.1 7.3Z',
@@ -32,127 +37,155 @@ const icons = {
 const icon = name => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[name]}"/></svg>`
 $$('[data-icon]').forEach(el => el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon)))
 
-const introSlide = ['Brilho de','outro nível.',$('#intro').textContent,'Explorar produtos','']
-const slides = [
-  introSlide, // Original film
-  introSlide, // First photo
-  ['Lavagem','caprichada.','Da poeira do dia a dia à sujeira pesada, encontre o lava-autos para o seu carro.','Ver produtos','Lavagem'],
-  ['Cuidado','por dentro.','Do painel aos bancos, escolha os produtos para limpar e conservar o interior do carro.','Ver produtos','Limpeza interna']
-]
-const hero = $('.hero')
-const film = $('.slides video')
-const media = $$('.slides > *')
-const toggle = $('[data-action=toggleShow]')
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
-const photoTime = 5000
-let current = 0, paused = motion.matches, inView = true
-let timer, generation = 0
-film.muted = true
-film.playsInline = true
-
-function canRun() {
-  return !paused && inView && !document.hidden && !panel.open
+const hero = $('.hero')
+const film = $('.hero video')
+const stage = $('.stage')
+const clips = $$('.reel video')
+const seek = $('.transport input')
+const posters = ['./loja/filmes/escape.webp','./loja/filmes/motor.webp']
+let current=0, heroVisible=true, visible=false, muted=true
+let heroPaused=motion.matches, paused=motion.matches
+function control(action,glyph,title){
+  const b=$('[data-action="'+action+'"]')
+  if(b.title===title) return
+  b.title=title
+  b.setAttribute('aria-label',title)
+  b.innerHTML=icon(glyph)
 }
-function updateToggle() {
-  const label = paused ? 'Reproduzir apresentação' : 'Pausar apresentação'
-  toggle.setAttribute('aria-label',label)
-  toggle.title = label
-  toggle.innerHTML = icon(paused ? 'play' : 'pause')
-  $('#message').setAttribute('aria-live',paused ? 'polite' : 'off')
-}
-function advanceFromFilm() {
-  if(current===0 && canRun()) changeSlide(1)
-}
-function guardBuffering() {
-  if(current!==0 || !canRun()) return
-  clearTimeout(timer)
-  timer = setTimeout(advanceFromFilm,10000)
-}
-function syncShow() {
-  const request = ++generation
-  clearTimeout(timer)
-  if(current!==0 || !canRun()) film.pause()
-  if(!canRun()) return
-  if(current!==0) {
-    timer = setTimeout(()=>changeSlide(current+1),photoTime)
-    return
+function prepare(i) {
+  const v=clips[i]
+  if(!v.hasAttribute('src')) {
+    v.poster=posters[i]
+    v.src=v.dataset.src
   }
-  if(film.error || film.ended) return advanceFromFilm()
-  if(film.paused || film.readyState<3) guardBuffering()
-  film.play()?.catch(()=>{
-    // Late play rejections must not interrupt a manually selected slide.
-    if(request===generation) advanceFromFilm()
+  return v
+}
+function togglePlayback(v,play,fail){
+  if(!play){v.pause();return}
+  if(!v.paused) return
+  v.play().catch(err=>{
+    if(err.name!=='AbortError' && v.paused && (v===film || v===clips[current])) fail()
   })
 }
-film.addEventListener('ended',advanceFromFilm)
-film.addEventListener('error',advanceFromFilm)
-film.addEventListener('waiting',guardBuffering)
-film.addEventListener('playing',()=>{
-  if(current!==0 || !canRun()) film.pause()
-  else clearTimeout(timer)
-})
-toggle.addEventListener('click',()=>{
-  paused = !paused
-  updateToggle()
+function syncShow(){
+  const canPlay=!document.hidden && !panel.open
+  const active=visible || document.fullscreenElement===stage || stage.classList.contains('large')
+  togglePlayback(film,canPlay && heroVisible && !heroPaused && !active,()=>{
+    heroPaused=true
+    control('toggleShow','play','Reproduzir capa')
+  })
+  control('toggleShow',heroPaused?'play':'pause',heroPaused?'Reproduzir capa':'Pausar capa')
+  clips.forEach((v,i)=>{
+    const run=i===current && active && canPlay && !paused
+    if(run) { prepare(i);v.muted=muted }
+    togglePlayback(v,run,()=>{
+      if(!muted) { muted=true;syncShow();return }
+      paused=true
+      control('play','play','Reproduzir')
+    })
+  })
+  control('play',paused?'play':'pause',paused?'Reproduzir':'Pausar')
+  control('sound',muted?'mute':'sound',muted?'Ativar som':'Silenciar')
+}
+film.muted=true
+film.autoplay=!motion.matches
+film.addEventListener('playing',()=>film.classList.add('playing'))
+film.addEventListener('error',()=>film.classList.remove('playing'))
+function changeClip(index,direction=1){
+  const next=(index+clips.length)%clips.length
+  if(next!==current){
+    const last=clips[current]
+    last.pause()
+    last.hidden=true
+    current=next
+    const v=prepare(next)
+    v.hidden=false
+    v.currentTime=0
+    seek.value=0
+    if(!motion.matches) v.animate([{transform:'translateX('+direction*100+'%)'},{transform:'none'}],{duration:260,easing:'cubic-bezier(.2,.7,.25,1)'})
+    $('.peek img').src=posters[1-current]
+    $$('[data-clip]').forEach((b,i)=>b.setAttribute('aria-pressed',i===current))
+  }
+  paused=false
   syncShow()
+}
+clips.forEach((v,i)=>{
+  v.onended=()=>{if(i===current&&!paused) changeClip(i+1)}
+  v.ontimeupdate=()=>{
+    if(current===i && v.duration) seek.value=1000*v.currentTime/v.duration
+  }
+  v.onpause=()=>{if(i===current && visible && !document.hidden && !panel.open && !v.ended && v.paused){paused=true;control('play','play','Reproduzir')}}
+  v.onplaying=()=>{if(i===current)control('play','pause','Pausar')}
 })
-motion.addEventListener('change',()=>{
-  paused = motion.matches
-  updateToggle()
-  syncShow()
-})
-document.addEventListener('visibilitychange',syncShow)
-if('IntersectionObserver' in window) {
-  new IntersectionObserver(([entry])=>{
-    if(inView===entry.isIntersecting) return
-    inView = entry.isIntersecting
+seek.oninput=()=>{
+  const v=clips[current]
+  if(v.duration)v.currentTime=v.duration*seek.value/1000
+}
+function playClip(){paused=!clips[current].paused;syncShow()}
+let start,swiped=false
+$('.reel').addEventListener('touchstart',ev=>{
+  start=ev.touches.length===1?ev.touches[0]:null
+  swiped=false
+},{passive:true})
+$('.reel').addEventListener('touchend',ev=>{
+  if(!start)return
+  const t=ev.changedTouches[0],dx=t.clientX-start.clientX
+  if(Math.abs(dx)>42 && Math.abs(dx)>Math.abs(t.clientY-start.clientY)*1.4){
+    swiped=true
+    changeClip(current+1,Math.sign(-dx))
+  }
+  start=null
+},{passive:true})
+$('.reel').onclick=()=>{if(!swiped)playClip();swiped=false}
+function enlarge(element,video){
+  if(document.fullscreenElement) return document.exitFullscreen()
+  const fallback=()=>{
+    if(video.webkitEnterFullscreen && video.readyState>0) {
+      try {video.webkitEnterFullscreen();return} catch {}
+    }
+    element.classList.toggle('large')
     syncShow()
-  }).observe(hero)
-}
-function changeSlide(i) {
-  const previous = current
-  current = (i + slides.length) % slides.length
-  if(current===0 && film.error) current = previous===1 ? slides.length-1 : 1
-  if(current===0) film.currentTime = 0
-  const [title, accent, intro, label] = slides[current]
-  media.forEach((el,n) => el.classList.toggle('shown', n===current))
-  $$('[data-slide]').forEach((b,n) => b.setAttribute('aria-pressed', n===current))
-  $('h1 span').textContent = title
-  $('h1 em').textContent = accent
-  $('#intro').textContent = intro
-  $('#explore span').textContent = label
-  const filmButton = $('[data-action=film]')
-  const kind = current===0 ? 'expand' : 'play'
-  filmButton.querySelector('i').dataset.icon = kind
-  filmButton.querySelector('i').innerHTML = icon(kind)
-  filmButton.querySelector('span').textContent = current===0 ? 'Ampliar' : 'Ver vídeo'
-  filmButton.setAttribute('aria-label', current===0 ? 'Ampliar vídeo' : 'Ver vídeo')
-  if(slides[previous]!==slides[current]){
-    $('#message').classList.remove('reveal')
-    requestAnimationFrame(()=>requestAnimationFrame(()=>$('#message').classList.add('reveal')))
   }
+  if(element.classList.contains('large')){element.classList.remove('large');syncShow();return}
+  if(!element.requestFullscreen) return fallback()
+  element.requestFullscreen().catch(fallback)
+}
+document.addEventListener('keydown',ev=>{
+  if(ev.key==='Escape') {$$('.large').forEach(el=>el.classList.remove('large'));syncShow()}
+})
+document.addEventListener('fullscreenchange',syncShow)
+document.addEventListener('visibilitychange',syncShow)
+motion.addEventListener('change',()=>{paused=heroPaused=motion.matches;syncShow()})
+new IntersectionObserver(([entry])=>{
+  heroVisible=entry.isIntersecting
   syncShow()
-}
-updateToggle()
+}).observe(hero)
+const nearby=new IntersectionObserver(([entry])=>{
+  if(!entry.isIntersecting)return
+  if(!motion.matches){prepare(current).preload='metadata'}
+  else clips[current].poster=posters[current]
+  nearby.disconnect()
+},{rootMargin:'300px'})
+nearby.observe(stage)
+new IntersectionObserver(([entry])=>{
+  visible=entry.intersectionRatio>=.45 || entry.intersectionRect.height>innerHeight*.6
+  syncShow()
+},{threshold:[0,.25,.45,.65]}).observe(stage)
 syncShow()
-let origin
-$('.hero').addEventListener('touchstart', ev => {origin = ev.touches.length===1 ? ev.touches[0] : null}, {passive:true})
-$('.hero').addEventListener('touchend', ev => {
-  if (!origin) return
-  const touch=ev.changedTouches[0], x=touch.clientX-origin.clientX
-  if (Math.abs(x)>55 && Math.abs(x)>1.5*Math.abs(touch.clientY-origin.clientY)) changeSlide(current+(x<0?1:-1))
-  origin=null
-}, {passive:true})
-const nav = $$('#links a').map(a=>[a,$(a.hash)])
-function activePage() {
-  const last = window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-3
-  const active = last ? nav.at(-1) : nav.filter(([,part])=>part.getBoundingClientRect().top<$('.top').offsetHeight+90).at(-1)
-  nav.forEach(pair=>{
-    if(pair===active) pair[0].setAttribute('aria-current','location')
-    else pair[0].removeAttribute('aria-current')
-  })
+const nav=$$('#links a').map(a=>[a,$(a.hash)])
+let lastSection,frame=0
+function activePage(){
+  frame=0
+  const hash=innerHeight+scrollY>=document.documentElement.scrollHeight-3?'#contato':
+    nav.filter(([,s])=>s.getBoundingClientRect().top<120).at(-1)?.[0].hash || '#inicio'
+  if(lastSection!==hash){
+    $$('#links a,.dock a').forEach(a=>a.hash===hash?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current'))
+    lastSection=hash
+  }
+  $('.top').classList.toggle('compact',scrollY>40)
 }
-window.addEventListener('scroll',activePage,{passive:true})
+window.addEventListener('scroll',()=>{if(!frame)frame=requestAnimationFrame(activePage)},{passive:true})
 activePage()
 
 // The panel controls inventory, names, photo framing and prices.
@@ -165,12 +198,10 @@ const portraits = [
   ['Plásticos','Plásticos','Renovar as peças plásticas']
 ]
 let products=[], categories=[], favorites = new Set(), cart = new Map()
-let ready=false, failed=false, demo=false, limit=12, currentItem, quantity=1, pendingCategory=''
+let ready=false, failed=false, demo=false, limit=12, currentItem, quantity=1
 const illustrative = p => /ilustrativ[ao]/i.test(p.description || '')
 const descriptionText = p => (p.description || '').replace(/(?:Imagem ilustrativa|Foto ilustrativa|A embalagem da foto é ilustrativa)[^.]*\.?/gi, '').trim()
 let onlyFavorites = false
-let catalogVisible = false
-const catalogCart = $('.catalog-cart')
 const sample = p=>demo || p.id.startsWith('AMOSTRA-')
 const label = p=>[p.name,p.volume].filter(Boolean).join(' ')
 function read(key, fallback) {
@@ -178,37 +209,20 @@ function read(key, fallback) {
 }
 function sync(persist=true) {
   const count = [...cart.values()].reduce((a,b)=>a+b,0)
-  $('[data-count]').textContent=count
-  $('[data-count]').parentElement.setAttribute('aria-label',`Abrir carrinho, ${count} ${count===1?'item':'itens'}`)
-  $('[data-faves]').hidden=!favorites.size
-  $('[data-faves]').textContent=favorites.size
-  catalogCart.hidden = !count || !catalogVisible
-  $('[data-cart-items]').textContent = `· ${count}`
-  $('[data-cart-amount]').textContent = totalPrice()
-  $$('.add[data-i]').forEach(button => {
-    const product = products[button.dataset.i]
-    const units = cart.get(product.id) || 0
-    const indicator = button.querySelector('.in-cart')
-    indicator.textContent = units || ''
-    indicator.hidden = !units
-    button.setAttribute('aria-label', `Adicionar ${label(product)} ao carrinho${units ? `, ${units} no carrinho` : ''}`)
+  $$('[data-count]').forEach(el=>{
+    el.hidden=!count
+    el.textContent=count
+    el.parentElement.setAttribute('aria-label',`Abrir carrinho, ${count} ${count===1?'item':'itens'}`)
   })
+  $$('[data-faves]').forEach(el=>{el.hidden=!favorites.size;el.textContent=favorites.size})
+  const amount=totalPrice()
+  $('#cart-label').textContent=count && amount.length<=10 && innerWidth>360 ? amount:'Carrinho'
+  products.forEach(updateCard)
   if(!persist || !ready || failed) return
   try {
     localStorage.setItem('blackblue-cart',JSON.stringify(Object.fromEntries(cart)))
     localStorage.setItem('blackblue-favorites',JSON.stringify([...favorites]))
   } catch { /* The selection still works in memory. */ }
-}
-function renderCategories(){
-  const tiles=portraits.map(([name,short],idx)=>({cat:categories.find(c=>normalize(c)===normalize(name)),short,idx})).filter(v=>v.cat)
-  categories.forEach(cat=>{
-    if(tiles.length<6 && !tiles.some(t=>t.cat===cat)) tiles.push({cat,short:cat,idx:-1})
-  })
-  $('#tiles').innerHTML=tiles.map(({cat,short,idx})=>`<button class="tile" data-category="${e(cat)}" aria-label="${e(cat)}" aria-pressed="false">
-    <i class="tile-art" style="${idx<0?'background:url(./loja/brilho.webp) 80% center/cover':'--x:'+([.6,50,99.4][idx%3])+'%;--y:'+(idx<3?1:99)+'%'}"></i>
-    <span>${e(short)}</span></button>`).join('')
-  filter.innerHTML='<option value="">Categorias</option>'+categories.map(c=>`<option value="${e(c)}">${e(c)}</option>`).join('')
-  $('#categorias').hidden=!tiles.length
 }
 function photo(p,framed=false){
   const fit=framed && p.photoFit==='cover'
@@ -217,7 +231,7 @@ function photo(p,framed=false){
   return `<span class="photo${fit?' cover':''}">${src?`<img src="${e(src)}" alt="${e(label(p))}" loading="lazy" decoding="async" style="object-position:${fit?pos:'50% 50%'}">`:'<span class="unavailable">Sem foto</span>'}</span>`
 }
 document.addEventListener('error',ev=>{
-  if(ev.target.matches?.('.photo img')) ev.target.parentNode.innerHTML='<span class="unavailable">Foto indisponível</span>'
+  if(ev.target.parentNode && ev.target.matches?.('.photo img')) ev.target.parentNode.innerHTML='<span class="unavailable">Foto indisponível</span>'
 },true)
 function typeLabel(p){
   return `<div class="type">${e(p.category)}${sample(p)?'<span class="sample">Amostra</span>':''}</div>`
@@ -240,12 +254,11 @@ function card(p){
     <div class="card-body">
       ${typeLabel(p)}
       <h3><button ${show}>${e(p.name)}</button></h3>
-      ${descriptionText(p)?`<p class="desc">${e(descriptionText(p))}</p>`:''}
       <div class="buy">
         <strong>${money(p.price)}</strong>
-        <button class="icon add" data-action="add" data-i="${p.index}" aria-label="Adicionar ${e(label(p))} ao carrinho">${icon('plus')}<span class="in-cart" hidden></span></button>
+        <button class="icon add" data-action="add" data-i="${p.index}" aria-label="Adicionar ${e(label(p))} ao carrinho">${icon('addBag')}<span class="in-cart" hidden></span></button>
       </div>
-      <button class="details" ${show}>Ver detalhes ${icon('right')}</button>
+
     </div>
   </article>`
 }
@@ -253,78 +266,204 @@ function mini(p){
   return `<button class="mini" data-action="detail" data-i="${p.index}">
     ${photo(p)}<span><strong>${e(p.name)}</strong><small>${p.volume?e(p.volume)+' · ':''}${money(p.price)}${sample(p)?' · Amostra':''}</small></span>${icon('right')}</button>`
 }
-function renderList(reset=true, appendFrom=0){
-  if(!ready) return
-  if(reset) limit=12
-  const tokens=query.value.trim().split(/\s+/).map(normalize).filter(Boolean)
-  const whole=normalize(query.value)
-  const result=products.filter(p=>
-    (!filter.value || p.category===filter.value) &&
-    (!onlyFavorites || favorites.has(p.id)) &&
-    (p.key.includes(whole) || tokens.every(token=>p.key.includes(token))))
-  if(order.value==='name') result.sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'))
-  if(['up','down'].includes(order.value)) result.sort((a,b)=>(a.price-b.price)*(order.value==='down'?-1:1))
-  const filtering=!!filter.value || !!query.value || onlyFavorites
-  $('#only-favorites').setAttribute('aria-pressed', String(onlyFavorites))
+function renderCategories(){
+  const tiles=$('#tiles')
+  const position=tiles.scrollLeft
+  tiles.innerHTML=['',...categories].map(cat=>`<button class="tile" data-category="${e(cat)}" aria-pressed="${cat===category}">${e(cat||'Todos')}</button>`).join('')
+  tiles.scrollLeft=position
+}
+const fold=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
+function near(a,b){
+  if(Math.abs(a.length-b.length)>1)return false
+  if(a.length>b.length)return near(b,a)
+  let i=0
+  while(i<a.length && a[i]===b[i])i++
+  if(i===a.length)return true
+  if(a.length!==b.length)return a.slice(i)===b.slice(i+1)
+  return a.slice(i+1)===b.slice(i+1) ||
+    (a[i]===b[i+1] && a[i+1]===b[i] && a.slice(i+2)===b.slice(i+2))
+}
+function match(p,tokens,whole) {
+  if(!whole)return 1
+  if(p.full===whole || p.nameKey===whole)return 5
+  if(p.nameKey.includes(whole))return 4
+  if(p.categoryKey.includes(whole))return 3
+  if(p.key.includes(whole)||tokens.every(t=>p.key.includes(t)))return 2
+  return 0
+}
+function findMatches(){
+  const words=fold(query.value),tokens=words.split(' '),whole=normalize(words)
+  const subset=products.filter(p=>(!category||p.category===category)&&(!onlyFavorites||favorites.has(p.id)))
+  let result=[]
+  for(const p of subset){
+    p.rank=match(p,tokens,whole)
+    if(p.rank)result.push(p)
+  }
+  if(!result.length && tokens.some(t=>t.length>=4)){
+    result=subset.filter(p=>tokens.every(t=>p.key.includes(t)||(t.length>=4&&p.words.some(w=>near(t,w)))) )
+  }
+  if(order.value==='name')result.sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'))
+  else if(order.value!=='original')result.sort((a,b)=>(a.price-b.price)*(order.value==='down'?-1:1))
+  else if(whole)result.sort((a,b)=>b.rank-a.rank)
+  return result
+}
+function suggestions(result){
+  const box=$('#suggestions')
+  const q=fold(query.value)
+  const hints=[]
+  if(q && document.activeElement===query){
+    for(const {name} of result){
+      if(fold(name)!==q&&!hints.includes(name))hints.push(name)
+      if(hints.length===3)break
+    }
+  }
+  const markup=hints.map(n=>`<button data-suggestion="${e(n)}">${e(n)}</button>`).join('')
+  if(box.dataset.markup!==markup){box.innerHTML=markup;box.dataset.markup=markup}
+  box.hidden=!hints.length
+}
+function nodeFor(p){
+  if(!p.node){
+    const tpl=document.createElement('template')
+    tpl.innerHTML=card(p)
+    p.node=tpl.content.firstElementChild
+    updateCard(p)
+  }
+  return p.node
+}
+function updateCard(p){
+  if(!p.node)return
+  const button=p.node.querySelector('.add')
+  const units=cart.get(p.id)||0
+  const indicator=button.querySelector('.in-cart')
+  indicator.textContent=units||''
+  indicator.hidden=!units
+  button.setAttribute('aria-label',`Adicionar ${label(p)} ao carrinho${units?`, ${units} no carrinho`:''}`)
+  const fav=p.node.querySelector('.favorite')
+  const saved=favorites.has(p.id)
+  fav.setAttribute('aria-pressed',saved)
+  fav.setAttribute('aria-label',`${saved?'Remover dos favoritos':'Adicionar aos favoritos'} — ${label(p)}`)
+}
+function renderList(reset=true){
+  if(reset)limit=12
+  $('#erase').hidden=!query.value
+  if(!ready)return
+  const result=findMatches()
+  const filtering=!!category||!!query.value||onlyFavorites
+  $('#only-favorites').setAttribute('aria-pressed',onlyFavorites)
   $('#clear').hidden=!filtering && order.value==='original'
-  $('#total').textContent=`${result.length} ${result.length===1?'produto':'produtos'}${result.some(sample)?' · Preços de amostra são ilustrativos.':''}`
-  const grid = $('#grid')
-  if (appendFrom) {
-    grid.insertAdjacentHTML('beforeend', result.slice(appendFrom,limit).map(card).join(''))
-  } else {
-    grid.innerHTML=result.slice(0,limit).map(card).join('') ||
-    `<div class="empty">${icon('search')}<h3>${filtering?'Nenhum resultado para essa seleção.':'Sem produtos disponíveis no momento.'}</h3>${filtering?'<button class="secondary" data-action="clear">Ver todos os produtos</button>':contact()}</div>`
+  const count=`${result.length} ${result.length===1?'produto':'produtos'}${result.some(sample)?' · Preços de amostra são ilustrativos.':''}`
+  if($('#total').textContent!==count)$('#total').textContent=count
+  const grid=$('#grid')
+  if(!result.length){
+    grid.innerHTML=`<div class="empty">${icon('search')}<h3>${filtering?'Nenhum produto encontrado.':'Sem produtos disponíveis no momento.'}</h3>${filtering?'<p>Tente outro nome ou remova os filtros.</p><button class="primary" data-action="clear">Ver todos os produtos</button>':contact()}</div>`
+  }else{
+    const nodes=result.slice(0,limit).map(nodeFor)
+    const keep=new Set(nodes)
+    for(const child of [...grid.children])if(!keep.has(child))child.remove()
+    nodes.forEach((node,i)=>{if(grid.children[i]!==node)grid.insertBefore(node,grid.children[i]||null)})
   }
   $('#more').hidden=limit>=result.length
-  sync(false)
-  $('#terms').textContent='Confirme preços e disponibilidade com a loja pelo WhatsApp.'
-  $$('.tile').forEach(b=>b.setAttribute('aria-pressed',b.dataset.category===filter.value))
+  suggestions(result)
 }
-async function load(){
+let inflight,controller,lastRead=0,pending,stored=''
+function apply(records){
+  if(panel.open && ready){pending=records;return}
+  pending=null
+  const previous=new Map(products.map(p=>[p.id,p]))
+  $('#categorias').hidden=false
+  products=records.map((p,index)=>{
+    const old=previous.get(p.id)
+    if(old && old.index===index && old.raw===JSON.stringify(p))return old
+    const nameKey=normalize(p.name),categoryKey=normalize(p.category)
+    const words=fold([p.name,p.category].join(' ')).split(' ')
+    return {...p,index,nameKey,categoryKey,raw:JSON.stringify(p),full:normalize(label(p)),
+      key:normalize([p.name,p.volume,p.description,p.category,p.usage,p.id].join(' ')),words:[...words,nameKey,categoryKey]}
+  })
+  categories=[...new Set(products.map(p=>p.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'))
+  const valid=new Set(products.map(p=>p.id))
+  const items=ready?Object.fromEntries(cart):read('blackblue-cart',{})
+  cart=new Map(Object.entries(items).filter(([id,n])=>valid.has(id)&&Number.isInteger(n)&&n>0&&n<=99))
+  const saved=ready?[...favorites]:read('blackblue-favorites',[])
+  favorites=new Set(Array.isArray(saved)?saved.filter(id=>valid.has(id)):[])
+  category=categories.includes(category)?category:''
+  renderCategories()
+  ready=true
   failed=false
-  $('#grid').setAttribute('aria-busy','true')
-  $('#total').textContent='Carregando catálogo…'
+  sync(false)
+  renderList(false)
+  const picks=products.filter(p=>/v-floc|blend spray|intense|shiny|restaurax|izer/i.test(p.name))
+  $('#ofertas').hidden=picks.length<2
+  $('#picks').innerHTML=picks.map(mini).join('')
+  updatePicks()
+  $('#grid').setAttribute('aria-busy','false')
+}
+function load(){
+  if(inflight)return inflight
+  inflight=refresh().finally(()=>{inflight=null})
+  return inflight
+}
+async function refresh(){
+  if(!ready){
+    $('#grid').setAttribute('aria-busy','true')
+    $('#total').textContent='Carregando catálogo…'
+  }
+  controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),12000)
   try{
-    const {loadCatalog}=await import('../catalogo.js')
-    const data=await loadCatalog()
-    if(data.failed) throw Error('Catálogo indisponível')
+    const {loadCatalog,cacheKey}=await import('../catalogo.js')
+    if(!ready && cacheKey){
+      const cache=read(cacheKey,null)
+      if(cache && Date.now()-cache.time<3600000 && Array.isArray(cache.rows)){
+        apply(cache.rows)
+        stored=JSON.stringify(cache.rows)
+      }
+    }
+    const data=await loadCatalog(controller.signal)
     demo=!data.enabled
-    const records=demo ? (await import('../amostra.js')).default : data.products
-    products=records.map((p,index)=>({...p,index,key:normalize([p.name,p.volume,p.description,p.category,p.usage].join(' '))}))
-    categories=[...new Set(products.map(p=>p.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'))
-    const valid=new Set(products.map(p=>p.id))
-    cart=new Map(Object.entries(read('blackblue-cart',{})).filter(([id,n])=>valid.has(id)&&Number.isInteger(n)&&n>0&&n<=99))
-    const saved=read('blackblue-favorites',[])
-    favorites=new Set(Array.isArray(saved)?saved.filter(id=>valid.has(id)):[])
-    renderCategories()
-    ready=true
-    filter.value=categories.find(c=>normalize(c)===normalize(pendingCategory))||''
-    sync()
-    renderList()
-    const picks=products.filter(p=>/v-floc|blend spray|intense|shiny|restaurax|izer/i.test(p.name))
-    $('#ofertas').hidden=picks.length<2
-    $('#picks').innerHTML=picks.map(mini).join('')
-    updatePicks()
+    const records=demo?(await import('../amostra.js')).default:data.products
+    const value=JSON.stringify(records)
+    if(value!==stored){
+      apply(records)
+      stored=value
+    }
+    lastRead=Date.now()
+    $('#terms').textContent='Confirme preços e disponibilidade com a loja pelo WhatsApp.'
+    if(cacheKey)try{localStorage.setItem(cacheKey,JSON.stringify({time:lastRead,rows:records}))}catch{}
   }catch(err){
+    if(ready){
+      $('#terms').textContent='Sem atualização no momento. Confirme os valores pelo WhatsApp.'
+      return
+    }
     failed=true
-    ready=false
-    $('#categorias').hidden=true
     $('#total').textContent='Catálogo indisponível no momento.'
     $('#grid').innerHTML=`<div class="empty"><button data-action="reload" class="secondary">Tentar novamente</button>${contact()}</div>`
-    console.error('Falha ao carregar a vitrine',err)
   }finally{
+    clearTimeout(timer)
     $('#grid').setAttribute('aria-busy','false')
   }
 }
+function refreshIfNeeded(){
+  if(!document.hidden && Date.now()-lastRead>30000)load()
+}
+setInterval(refreshIfNeeded,90000)
+document.addEventListener('visibilitychange',refreshIfNeeded)
+window.addEventListener('pageshow',refreshIfNeeded)
+window.addEventListener('online',load)
+window.addEventListener('pagehide',()=>controller?.abort())
 function choose(cat='',go=true){
   closePanel()
-  pendingCategory=cat
-  filter.value=categories.find(c=>normalize(c)===normalize(cat))||''
-  order.value='original'
+  category=cat
   query.value=''
   onlyFavorites=false
+  if(!go)order.value='original'
   renderList()
-  if(go) $('#produtos').scrollIntoView()
+  $$('.tile').forEach(b=>{
+    const selected=b.dataset.category===cat
+    b.setAttribute('aria-pressed',selected)
+    if(selected)$('#tiles').scrollLeft=b.offsetLeft-12
+  })
+  if(go && ($('#produtos').getBoundingClientRect().top<0||scrollY<hero.offsetHeight-20))$('#produtos').scrollIntoView()
+  if(!motion.matches)$('#grid').animate([{transform:'translateY(5px)'},{transform:'none'}],{duration:160})
 }
 function updatePicks(){
   const row=$('#picks')
@@ -333,20 +472,12 @@ function updatePicks(){
 }
 $('#picks').addEventListener('scroll',updatePicks,{passive:true})
 window.addEventListener('resize',updatePicks)
-let searchFrame
-query.addEventListener('input',()=>{
-  cancelAnimationFrame(searchFrame)
-  searchFrame=requestAnimationFrame(()=>renderList())
-})
-new IntersectionObserver(([entry])=>{
-  catalogVisible=entry.isIntersecting
-  if(ready) sync(false)
-}).observe($('#produtos'))
-filter.addEventListener('change',()=>renderList())
+query.addEventListener('input',()=>renderList())
+query.addEventListener('focus',()=>{if(ready)suggestions(findMatches())})
+query.addEventListener('keydown',ev=>{if(ev.key==='Enter'){query.blur();$('#suggestions').hidden=true}})
+document.addEventListener('focusin',ev=>{if(ev.target!==query&&!ev.target.closest('#suggestions'))$('#suggestions').hidden=true})
+document.addEventListener('click',ev=>{if(!ev.target.closest('#suggestions,.searchbox'))$('#suggestions').hidden=true})
 order.addEventListener('change',()=>renderList())
-$('#explore').addEventListener('click',()=>choose(slides[current][4],false))
-
-
 let toastTimer
 function notify(message,withCart=false){
   clearTimeout(toastTimer)
@@ -374,6 +505,7 @@ panel.addEventListener('click',event=>{if(event.target===panel) closePanel()})
 panel.addEventListener('close',()=>{
   if(!panel.open) {
     panel.querySelector('.inside').replaceChildren()
+    if(pending){apply(pending);pending=null}
     syncShow()
   }
 })
@@ -424,7 +556,7 @@ function detail(p){
     ${fromCart?'<button class="link back-to-cart" data-action="cart">Voltar ao carrinho</button>':''}
     <div class="detail-main">
       <div class="big-shot">
-        ${photo(p,true)}${favoriteButton(p)}
+        ${p.image?`<button class="zoom-trigger" data-action="zoom" aria-label="Ampliar foto">${photo(p,true)}${icon('expand')}</button>`:photo(p,true)}${favoriteButton(p)}
         ${illustrative(p)?'<div class="photo-tags"><span class="illustrative">Foto ilustrativa</span></div>':''}
       </div>
       <div class="detail-content">
@@ -526,7 +658,7 @@ async function copyCart(){
 }
 function privacy(){
   openPanel('Privacidade',`<div class="stack">
-    <h3>Sua seleção</h3><p>Este navegador guarda os códigos e as quantidades no carrinho e os códigos dos seus favoritos. Você pode apagar essas informações a qualquer momento.</p>
+    <h3>Sua seleção</h3><p>Este navegador guarda os códigos e as quantidades no carrinho e os códigos dos seus favoritos. Também armazena temporariamente o catálogo público para acelerar a consulta. Você pode apagar suas seleções a qualquer momento.</p>
     <h3>Serviços externos</h3><p>Ao abrir o WhatsApp, a lista do orçamento vai no link da conversa. A loja recebe a mensagem quando você confirma o envio. O WhatsApp, o Instagram e o Google Maps têm suas próprias políticas de privacidade.</p>
     <button data-action="clearCart" class="secondary">Apagar meu carrinho</button>
     <button data-action="clearFavorites" class="secondary">Apagar meus favoritos</button>
@@ -534,9 +666,21 @@ function privacy(){
 }
 const actions={
   menu:()=>openPanel('Menu',`<div class="stack"><nav>${$$('#links a').map(a=>`<a href="${a.hash}" data-action="close">${a.textContent}</a>`).join('')}<a href="#ofertas" data-action="close" ${$('#ofertas').hidden?'hidden':''}>Em destaque</a></nav>${contact()}</div>`),
-  close:closePanel, prev:()=>changeSlide(current-1),next:()=>changeSlide(current+1),
-  film:()=>openPanel('Black Blue',`<video src="./loja/black-blue.mp4" controls autoplay playsinline aria-label="Apresentação da Black Blue"></video>`,'film'),
-  search:()=>{choose();query.focus({preventScroll:true})},
+  close:closePanel, prev:()=>changeClip(current+1,-1),next:()=>changeClip(current+1),
+  toggleShow:()=>{heroPaused=!heroPaused;syncShow()},
+  expandHero:()=>enlarge(hero,film),expand:()=>enlarge(stage,prepare(current)),
+  play:playClip,sound:()=>{muted=!muted;if(!muted)paused=false;syncShow()},
+  slideCats:()=>{
+    const row=$('#tiles')
+    row.scrollLeft=row.scrollLeft+row.clientWidth>=row.scrollWidth-3?0:row.scrollLeft+row.clientWidth*.76
+  },
+  search:()=>{$('#produtos').scrollIntoView({behavior:'instant'});query.focus({preventScroll:true})},
+  erase:()=>{query.value='';query.focus({preventScroll:true});renderList()},
+  zoom:()=>{
+    $('#zoom div').innerHTML=photo(currentItem)
+    $('#zoom').showModal()
+  },
+  closeZoom:()=>$('#zoom').close(),
   categories:()=>guide(true),guide:()=>guide(false),
   clear:()=>choose('',false), reload:load,
   onlyFavorites:()=>{onlyFavorites=!onlyFavorites;renderList()},
@@ -546,8 +690,8 @@ const actions={
     renderList(false,previous)
     if(button.hidden || button.matches(':focus-visible')) $('#grid').children[previous]?.querySelector('h3 button')?.focus({preventScroll:true})
   },
-  forward:()=>$('#picks').scrollBy({left:$('#picks').firstElementChild.offsetWidth+16,behavior:'smooth'}),
-  back:()=>$('#picks').scrollBy({left:-$('#picks').firstElementChild.offsetWidth-16,behavior:'smooth'}),
+  forward:()=>$('#picks').scrollBy({left:$('#picks').firstElementChild.offsetWidth+16,behavior:motion.matches?'instant':'smooth'}),
+  back:()=>$('#picks').scrollBy({left:-$('#picks').firstElementChild.offsetWidth-16,behavior:motion.matches?'instant':'smooth'}),
   cart:renderCart,faves:showFavorites,detail,favorite:toggleFavorite,add:p=>add(p),addMany:()=>add(currentItem,quantity),
   less:(p,b)=>adjust(p,b.dataset.scope,-1),moreOne:(p,b)=>adjust(p,b.dataset.scope,1),
   remove:p=>{cart.delete(p.id);sync();renderCart()},copy:copyCart,privacy,
@@ -555,9 +699,15 @@ const actions={
   clearFavorites:()=>{favorites.clear();sync();renderList(false);closePanel();notify('Favoritos apagados.')}
 }
 document.addEventListener('click',ev=>{
-  const b=ev.target.closest('[data-slide],[data-action],[data-category]')
+  const b=ev.target.closest('[data-clip],[data-action],[data-category],[data-suggestion]')
   if(!b) return
-  if(b.hasAttribute('data-slide')) return changeSlide(+b.dataset.slide)
+  if(b.hasAttribute('data-clip')) return changeClip(+b.dataset.clip)
+  if(b.hasAttribute('data-suggestion')){
+    query.value=b.dataset.suggestion
+    query.blur()
+    renderList()
+    return
+  }
   if(b.hasAttribute('data-category')) return choose(b.dataset.category)
   const action=b.dataset.action
   if(!ready && ['categories','guide','onlyFavorites','cart','faves','clearCart','clearFavorites'].includes(action)){

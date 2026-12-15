@@ -21,7 +21,7 @@ await Promise.all([
   ...['index.html', 'painel.css', 'modelo.csv'].map(file => copyFile('admin/' + file, 'dist/admin/' + file))
 ])
 
-// Import only the original film and product photography. The original page
+// Import only product photography. The original page
 // is a build input. No legacy HTML, scripts or portrait are served.
 const source = await readFile('src/midia-original.dat', 'utf8')
 const marker = 'window.__blackBlueAssets='
@@ -40,8 +40,6 @@ const samplePhotoIds = [
 ]
 await mkdir('dist/fotos-amostra', { recursive: true })
 await Promise.all([
-  exportMedia('assets/hero.mp4', 'loja/black-blue.mp4'),
-  exportMedia('assets/hero-final.png', 'loja/abertura.png'),
   ...samplePhotoIds.map(id => exportMedia('assets/products/' + id + '.webp', 'fotos-amostra/' + id + '.webp'))
 ])
 
