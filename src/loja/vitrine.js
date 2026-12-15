@@ -36,7 +36,7 @@ const introSlide = ['Brilho de','outro nível.',$('#intro').textContent,'Explora
 const slides = [
   introSlide, // Original film
   introSlide, // First photo
-  ['Lavagem','caprichada.','Da poeira do dia a dia à sujeira pesada, encontre o lava-autos para o seu carro.','Ver produtos','Lavagem automotiva'],
+  ['Lavagem','caprichada.','Da poeira do dia a dia à sujeira pesada, encontre o lava-autos para o seu carro.','Ver produtos','Lavagem'],
   ['Cuidado','por dentro.','Do painel aos bancos, escolha os produtos para limpar e conservar o interior do carro.','Ver produtos','Limpeza interna']
 ]
 const hero = $('.hero')
@@ -157,27 +157,43 @@ activePage()
 
 // The panel controls inventory, names, photo framing and prices.
 const portraits = [
-  ['Lavagem automotiva','Lavagem','Remover sujeira da pintura'],
-  ['Ceras e proteção','Ceras e proteção','Proteger a pintura e realçar o brilho'],
+  ['Lavagem','Lavagem','Remover sujeira da pintura'],
+  ['Proteção e brilho','Proteção e brilho','Proteger a pintura e realçar o brilho'],
   ['Limpeza interna','Interior','Limpar bancos e revestimentos'],
-  ['Pneus e borrachas','Pneus','Cuidar dos pneus e borrachas'],
+  ['Pneus e acabamento','Pneus','Cuidar dos pneus e borrachas'],
   ['Vidros','Vidros','Limpar os vidros'],
   ['Plásticos','Plásticos','Renovar as peças plásticas']
 ]
 let products=[], categories=[], favorites = new Set(), cart = new Map()
 let ready=false, failed=false, demo=false, limit=12, currentItem, quantity=1, pendingCategory=''
+const illustrative = p => /ilustrativ[ao]/i.test(p.description || '')
+const descriptionText = p => (p.description || '').replace(/(?:Imagem ilustrativa|Foto ilustrativa|A embalagem da foto é ilustrativa)[^.]*\.?/gi, '').trim()
+let onlyFavorites = false
+let catalogVisible = false
+const catalogCart = $('.catalog-cart')
 const sample = p=>demo || p.id.startsWith('AMOSTRA-')
 const label = p=>[p.name,p.volume].filter(Boolean).join(' ')
 function read(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback } catch { return fallback }
 }
-function sync() {
+function sync(persist=true) {
   const count = [...cart.values()].reduce((a,b)=>a+b,0)
   $('[data-count]').textContent=count
   $('[data-count]').parentElement.setAttribute('aria-label',`Abrir carrinho, ${count} ${count===1?'item':'itens'}`)
   $('[data-faves]').hidden=!favorites.size
   $('[data-faves]').textContent=favorites.size
-  if(!ready || failed) return
+  catalogCart.hidden = !count || !catalogVisible
+  $('[data-cart-items]').textContent = `· ${count}`
+  $('[data-cart-amount]').textContent = totalPrice()
+  $$('.add[data-i]').forEach(button => {
+    const product = products[button.dataset.i]
+    const units = cart.get(product.id) || 0
+    const indicator = button.querySelector('.in-cart')
+    indicator.textContent = units || ''
+    indicator.hidden = !units
+    button.setAttribute('aria-label', `Adicionar ${label(product)} ao carrinho${units ? `, ${units} no carrinho` : ''}`)
+  })
+  if(!persist || !ready || failed) return
   try {
     localStorage.setItem('blackblue-cart',JSON.stringify(Object.fromEntries(cart)))
     localStorage.setItem('blackblue-favorites',JSON.stringify([...favorites]))
@@ -216,17 +232,20 @@ function card(p){
     <div class="shot">
       ${favoriteButton(p)}
       <button class="image-trigger" ${show} aria-label="Ver detalhes de ${e(label(p))}">${photo(p,true)}</button>
-      ${p.volume?`<span class="tag">${e(p.volume)}</span>`:''}
+      <div class="photo-tags">
+        ${p.volume?`<span class="tag">${e(p.volume)}</span>`:''}
+        ${illustrative(p)?'<span class="illustrative">Foto ilustrativa</span>':''}
+      </div>
     </div>
     <div class="card-body">
       ${typeLabel(p)}
       <h3><button ${show}>${e(p.name)}</button></h3>
-      ${p.description?`<p class="desc">${e(p.description)}</p>`:''}
+      ${descriptionText(p)?`<p class="desc">${e(descriptionText(p))}</p>`:''}
       <div class="buy">
         <strong>${money(p.price)}</strong>
-        <button class="icon add" data-action="add" data-i="${p.index}" aria-label="Adicionar ${e(label(p))} ao carrinho">${icon('plus')}</button>
+        <button class="icon add" data-action="add" data-i="${p.index}" aria-label="Adicionar ${e(label(p))} ao carrinho">${icon('plus')}<span class="in-cart" hidden></span></button>
       </div>
-      <button class="details" ${show}>Ver detalhes</button>
+      <button class="details" ${show}>Ver detalhes ${icon('right')}</button>
     </div>
   </article>`
 }
@@ -234,19 +253,30 @@ function mini(p){
   return `<button class="mini" data-action="detail" data-i="${p.index}">
     ${photo(p)}<span><strong>${e(p.name)}</strong><small>${p.volume?e(p.volume)+' · ':''}${money(p.price)}${sample(p)?' · Amostra':''}</small></span>${icon('right')}</button>`
 }
-function renderList(reset=true){
+function renderList(reset=true, appendFrom=0){
   if(!ready) return
   if(reset) limit=12
-  const search=normalize(query.value)
-  const result=products.filter(p=>(!filter.value||p.category===filter.value) && (!search||p.key.includes(search)))
+  const tokens=query.value.trim().split(/\s+/).map(normalize).filter(Boolean)
+  const whole=normalize(query.value)
+  const result=products.filter(p=>
+    (!filter.value || p.category===filter.value) &&
+    (!onlyFavorites || favorites.has(p.id)) &&
+    (p.key.includes(whole) || tokens.every(token=>p.key.includes(token))))
   if(order.value==='name') result.sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'))
   if(['up','down'].includes(order.value)) result.sort((a,b)=>(a.price-b.price)*(order.value==='down'?-1:1))
-  const filtering=!!filter.value || !!query.value
+  const filtering=!!filter.value || !!query.value || onlyFavorites
+  $('#only-favorites').setAttribute('aria-pressed', String(onlyFavorites))
   $('#clear').hidden=!filtering && order.value==='original'
   $('#total').textContent=`${result.length} ${result.length===1?'produto':'produtos'}${result.some(sample)?' · Preços de amostra são ilustrativos.':''}`
-  $('#grid').innerHTML=result.slice(0,limit).map(card).join('') ||
+  const grid = $('#grid')
+  if (appendFrom) {
+    grid.insertAdjacentHTML('beforeend', result.slice(appendFrom,limit).map(card).join(''))
+  } else {
+    grid.innerHTML=result.slice(0,limit).map(card).join('') ||
     `<div class="empty">${icon('search')}<h3>${filtering?'Nenhum resultado para essa seleção.':'Sem produtos disponíveis no momento.'}</h3>${filtering?'<button class="secondary" data-action="clear">Ver todos os produtos</button>':contact()}</div>`
+  }
   $('#more').hidden=limit>=result.length
+  sync(false)
   $('#terms').textContent='Confirme preços e disponibilidade com a loja pelo WhatsApp.'
   $$('.tile').forEach(b=>b.setAttribute('aria-pressed',b.dataset.category===filter.value))
 }
@@ -292,6 +322,7 @@ function choose(cat='',go=true){
   filter.value=categories.find(c=>normalize(c)===normalize(cat))||''
   order.value='original'
   query.value=''
+  onlyFavorites=false
   renderList()
   if(go) $('#produtos').scrollIntoView()
 }
@@ -302,7 +333,15 @@ function updatePicks(){
 }
 $('#picks').addEventListener('scroll',updatePicks,{passive:true})
 window.addEventListener('resize',updatePicks)
-query.addEventListener('input',()=>renderList())
+let searchFrame
+query.addEventListener('input',()=>{
+  cancelAnimationFrame(searchFrame)
+  searchFrame=requestAnimationFrame(()=>renderList())
+})
+new IntersectionObserver(([entry])=>{
+  catalogVisible=entry.isIntersecting
+  if(ready) sync(false)
+}).observe($('#produtos'))
 filter.addEventListener('change',()=>renderList())
 order.addEventListener('change',()=>renderList())
 $('#explore').addEventListener('click',()=>choose(slides[current][4],false))
@@ -355,6 +394,7 @@ function toggleFavorite(p){
   if(favorites.has(p.id)) favorites.delete(p.id)
   else favorites.add(p.id)
   sync()
+  if(onlyFavorites) renderList(false)
   $$('button[data-action=favorite]').filter(b=>+b.dataset.i===p.index).forEach(b=>{
     const saved=favorites.has(p.id)
     b.setAttribute('aria-pressed',saved)
@@ -375,33 +415,52 @@ function stepper(p,n,context){
   </div>`
 }
 function detail(p){
+  const fromCart = panel.open && panel.classList.contains('cart-panel')
   currentItem=p
   quantity=1
   const related=products.filter(r=>r!==p).sort((a,b)=>Number(b.category===p.category)-Number(a.category===p.category)).slice(0,3)
   const message=`Olá! Gostaria de consultar ${label(p)}. Poderiam confirmar o preço, a disponibilidade e as condições de entrega?`
-  openPanel('Detalhes do produto',`
+  openPanel('Produto', `
+    ${fromCart?'<button class="link back-to-cart" data-action="cart">Voltar ao carrinho</button>':''}
     <div class="detail-main">
-      <div class="big-shot">${photo(p,true)}${favoriteButton(p)}</div>
-      <div class="stack">
-        ${typeLabel(p)}<h3>${e(label(p))}</h3>
-        ${p.description?`<p>${e(p.description)}</p>`:''}
-        <strong class="detail-price">${money(p.price)}</strong>
-        ${sample(p)?'<small class="muted">Produto de amostra com preço ilustrativo.</small>':''}
-        ${stepper(p,quantity,'detail')}
-        <button data-action="addMany" class="primary">${icon('bag')}Adicionar ao carrinho</button>
-        ${contact(message,'Consultar no WhatsApp')}
-        ${p.usage?`<details open><summary>Indicação de uso</summary><p>${e(p.usage)}</p></details>`:''}
-        ${p.features?.length?`<p>${p.features.map(e).join(' · ')}</p>`:''}
-        ${/^https:\/\//.test(p.source||'')?`<a class="link" href="${e(p.source)}" ${external}>Informações do fabricante</a>`:''}
+      <div class="big-shot">
+        ${photo(p,true)}${favoriteButton(p)}
+        ${illustrative(p)?'<div class="photo-tags"><span class="illustrative">Foto ilustrativa</span></div>':''}
+      </div>
+      <div class="detail-content">
+        <div class="detail-title">
+          ${typeLabel(p)}
+          <h3>${e(p.name)}</h3>
+          ${p.volume?`<span class="measure">${e(p.volume)}</span>`:''}
+        </div>
+        <section class="product-description" aria-label="Descrição do produto">
+          <h4>Sobre este produto</h4>
+          <p>${e(descriptionText(p))}</p>
+          ${p.usage?`<details><summary>Como usar</summary><p>${e(p.usage)}</p></details>`:''}
+          ${p.features?.length?`<p>${p.features.map(e).join(' · ')}</p>`:''}
+          ${/^https:\/\//.test(p.source||'')?`<a class="link" href="${e(p.source)}" ${external}>Informações do fabricante</a>`:''}
+        </section>
+        <div class="purchase">
+          <div class="row purchase-line">
+            <div><small>Preço unitário</small><strong class="detail-price">${money(p.price)}</strong></div>
+            <div><small>Quantidade</small>${stepper(p,quantity,'detail')}</div>
+          </div>
+          ${sample(p)?'<small class="muted">Preço de amostra.</small>':''}
+          <button data-action="addMany" class="primary">${icon('bag')}<span>Adicionar ao carrinho</span><strong data-detail-subtotal>${money(p.price)}</strong></button>
+          ${contact(message,'Tirar dúvidas no WhatsApp')}
+        </div>
       </div>
     </div>
-    <p class="note">Siga as orientações do rótulo. Confirme o preço e a disponibilidade com a loja.</p>
-    ${related.length?'<h3 class="detail-more">Veja também</h3>'+related.map(mini).join(''):''}`,'detail')
+    ${related.length?`<h3 class="detail-more">Veja também</h3><div class="related-grid">${related.map(mini).join('')}</div>`:''}`,'detail')
 }
 function add(p,n=1){
   const old=cart.get(p.id)||0
   cart.set(p.id,Math.min(99,old+n))
   sync()
+  if(panel.querySelector('.back-to-cart')) {
+    renderCart()
+    return
+  }
   closePanel()
   notify(old+n>99?'Limite de 99 unidades por produto.':`${p.name} adicionado ao carrinho`,true)
 }
@@ -421,21 +480,25 @@ function renderCart(){
     return
   }
   const rows=list.map(p=>`<div class="line" data-line="${p.index}">
-    ${photo(p)}<div><strong>${e(label(p))}</strong>
+    ${photo(p)}<div class="line-copy"><button class="line-title" data-action="detail" data-i="${p.index}">${e(p.name)}</button>
+      ${p.volume?`<small>${e(p.volume)}</small>`:''}
       <small>${money(p.price)} por unidade${sample(p)?' · Amostra':''}</small>
       <div class="row">${stepper(p,cart.get(p.id),'cart')}<strong data-subtotal>${money(subtotal(p)/100)}</strong></div>
     </div>
     <button class="icon del" data-action="remove" data-i="${p.index}" aria-label="Remover ${e(label(p))}">${icon('trash')}</button>
   </div>`).join('')
-  openPanel('Seu carrinho',rows+`<div class="summary">
+  openPanel('Seu carrinho',`<div class="cart-layout">
+    <section class="cart-lines" aria-label="Produtos no carrinho">${rows}</section>
+    <section class="summary" aria-label="Resumo do orçamento">
+    <h3>Resumo do orçamento</h3>
     <div class="row muted"><span>Entrega</span><span>A consultar</span></div>
     <div class="row"><strong>Total estimado</strong><strong data-sum>${totalPrice()}</strong></div>
     <a id="quote" class="primary" href="${whatsapp(quote())}" ${external}>${icon('wa')}Pedir orçamento</a>
     <button class="secondary" data-action="copy">${icon('copy')}Copiar orçamento</button>
     <p id="result" class="muted" role="status" hidden></p>
     <button class="link" data-action="close">Continuar escolhendo</button>
-    <p class="note">${list.some(sample)?'Os preços de amostra são ilustrativos. ':''}Confirme o envio da mensagem no WhatsApp. A loja verifica os preços e a disponibilidade. Nenhum pagamento é feito aqui.</p>
-  </div>`)
+    <p class="note">${list.some(sample)?'Os preços de amostra são ilustrativos. ':''}Combine pagamento, entrega ou retirada com a loja pelo WhatsApp.</p>
+  </section></div>`,'cart-panel')
 }
 function adjust(p,context,delta){
   const qty= Math.max(1,Math.min(99,(context==='cart'?cart.get(p.id):quantity)+delta))
@@ -452,7 +515,7 @@ function adjust(p,context,delta){
     $('#result').hidden=true
   }else{
     quantity=qty
-    $('.detail-price').textContent=money(Math.round(p.price*100)*qty/100)
+    $('[data-detail-subtotal]').textContent=money(Math.round(p.price*100)*qty/100)
   }
 }
 async function copyCart(){
@@ -475,7 +538,14 @@ const actions={
   film:()=>openPanel('Black Blue',`<video src="./loja/black-blue.mp4" controls autoplay playsinline aria-label="Apresentação da Black Blue"></video>`,'film'),
   search:()=>{choose();query.focus({preventScroll:true})},
   categories:()=>guide(true),guide:()=>guide(false),
-  clear:()=>choose('',false), reload:load, more:()=>{limit+=8;renderList(false)},
+  clear:()=>choose('',false), reload:load,
+  onlyFavorites:()=>{onlyFavorites=!onlyFavorites;renderList()},
+  more:(_p,button)=>{
+    const previous=limit
+    limit+=12
+    renderList(false,previous)
+    if(button.hidden || button.matches(':focus-visible')) $('#grid').children[previous]?.querySelector('h3 button')?.focus({preventScroll:true})
+  },
   forward:()=>$('#picks').scrollBy({left:$('#picks').firstElementChild.offsetWidth+16,behavior:'smooth'}),
   back:()=>$('#picks').scrollBy({left:-$('#picks').firstElementChild.offsetWidth-16,behavior:'smooth'}),
   cart:renderCart,faves:showFavorites,detail,favorite:toggleFavorite,add:p=>add(p),addMany:()=>add(currentItem,quantity),
@@ -490,7 +560,7 @@ document.addEventListener('click',ev=>{
   if(b.hasAttribute('data-slide')) return changeSlide(+b.dataset.slide)
   if(b.hasAttribute('data-category')) return choose(b.dataset.category)
   const action=b.dataset.action
-  if(!ready && ['categories','guide','cart','faves','clearCart','clearFavorites'].includes(action)){
+  if(!ready && ['categories','guide','onlyFavorites','cart','faves','clearCart','clearFavorites'].includes(action)){
     return openPanel('Catálogo',`<div class="stack"><p>${failed?'O catálogo não respondeu. Tente novamente em instantes.':'Estamos carregando os produtos. Tente novamente em alguns segundos.'}</p>${contact()}</div>`,'notice')
   }
   actions[action]?.(products[b.dataset.i],b)

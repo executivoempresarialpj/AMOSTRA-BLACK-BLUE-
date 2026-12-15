@@ -79,9 +79,10 @@
     </section>
     <section class="wrap catalog" id="produtos" aria-labelledby="title">
       <div class="row heading">
-        <h2 id="title"><i class="speed"></i>Produtos</h2>
+        <h2 id="title"><i class="speed"></i>Catálogo de produtos</h2>
         <button class="link" data-action="guide" data-icon="spark">Ajuda para escolher</button>
       </div>
+      <div class="catalog-controls">
       <div class="tools">
         <label class="field" data-icon="search">
           <input id="query" type="search" placeholder="Buscar produto ou marca" aria-label="Buscar produto, marca ou aplicação" autocomplete="off">
@@ -91,7 +92,14 @@
           <option value="original">Ordenar por</option><option value="up">Menor preço</option><option value="down">Maior preço</option><option value="name">Nome de A a Z</option>
         </select></label>
       </div>
-      <div class="row info"><span id="total" role="status">Carregando catálogo…</span><button data-action="clear" id="clear" hidden>Limpar</button></div>
+      <div class="row info">
+        <span id="total" role="status">Carregando catálogo…</span>
+        <div class="catalog-actions">
+          <button data-action="onlyFavorites" id="only-favorites" aria-pressed="false" data-icon="heart">Favoritos</button>
+          <button data-action="clear" id="clear" hidden>Limpar filtros</button>
+        </div>
+      </div>
+      </div>
       <div class="products" id="grid" aria-busy="true"></div>
       <button id="more" class="secondary" data-action="more" data-icon="plus" hidden>Ver mais produtos</button>
       <p class="note" id="terms"></p>
@@ -129,6 +137,10 @@
   </main>
   <footer><div class="wrap row"><span>© Black Blue Produtos Automotivos</span><button data-action="privacy">Privacidade</button><a href="#inicio">Voltar ao topo</a></div></footer>
   <dialog id="panel" aria-labelledby="dialog-title"><div class="inside"></div></dialog>
+  <button class="catalog-cart primary" data-action="cart" hidden>
+    <span data-icon="bag">Ver carrinho <span data-cart-items></span></span>
+    <strong data-cart-amount></strong>
+  </button>
   <div class="toast" role="status" hidden></div>
 </body>
 </html>
