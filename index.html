@@ -17,83 +17,101 @@
   <header class="top">
     <div class="wrap bar">
       <a class="brand" href="#inicio" aria-label="Black Blue início">
-        <img src="./loja/black-blue.webp" alt="" width="48" height="48">
+        <img src="./loja/black-blue.webp" alt="" width="56" height="56">
         <span>BLACK <b>BLUE</b><small>Produtos Automotivos</small></span>
       </a>
       <nav aria-label="Navegação principal" id="links">
         <a href="#inicio" aria-current="location">Início</a>
-        <a href="#produtos">Catálogo</a>
-        <a href="#videos">Vídeos</a>
-        <a href="#sobre">A loja</a>
+        <a href="#categorias">Categorias</a>
+        <a href="#produtos">Produtos</a>
+        <a href="#sobre">Sobre nós</a>
         <a href="#contato">Contato</a>
       </nav>
       <div class="actions">
         <button data-action="search" class="icon" aria-label="Buscar produtos" data-icon="search"></button>
-        <button data-action="faves" class="icon desktop" aria-label="Favoritos" data-icon="heart"><b class="badge" data-faves hidden></b></button>
-        <button data-action="cart" class="icon desktop" aria-label="Abrir carrinho" data-icon="bag"><b class="badge" data-count hidden></b></button>
-        <a class="top-chat" href="https://wa.me/5579996551400" target="_blank" rel="noopener noreferrer" data-icon="wa"><span>WhatsApp</span></a>
+        <button data-action="faves" class="icon" aria-label="Favoritos" data-icon="heart"><b class="badge" data-faves hidden></b></button>
+        <button data-action="cart" class="icon" aria-label="Abrir carrinho" data-icon="bag"><b class="badge" data-count>0</b></button>
+        <a class="primary top-chat" href="https://wa.me/5579996551400" target="_blank" rel="noopener noreferrer" data-icon="wa">WhatsApp</a>
         <button data-action="menu" class="icon menu" aria-label="Abrir menu" data-icon="menu"></button>
       </div>
     </div>
   </header>
   <main>
-    <section id="inicio" class="hero" aria-label="Black Blue Produtos Automotivos">
-      <div class="screen">
-        <picture><source media="(max-width: 700px)" srcset="./loja/filmes/capa-m.webp"><img fetchpriority="high" width="1920" height="1080" src="./loja/filmes/capa.webp" alt="Black Blue Produtos Automotivos • V-Floc, Sintra Fast e Blend"></picture>
-        <video muted playsinline webkit-playsinline loop preload="none" disablepictureinpicture aria-label="Apresentação da Black Blue">
-          <source src="./loja/filmes/capa-m.mp4" media="(max-width: 700px)" type="video/mp4"><source src="./loja/filmes/capa.mp4" type="video/mp4">
+    <section id="inicio" class="hero" aria-label="Destaques Black Blue" aria-roledescription="carrossel">
+      <div class="slides" aria-hidden="true">
+        <video class="shown" muted playsinline webkit-playsinline preload="metadata" disablepictureinpicture>
+          <source src="./loja/filmes/capa-m.mp4" media="(max-width:700px)" type="video/mp4">
+          <source src="./loja/filmes/capa.mp4" type="video/mp4">
         </video>
+        <img src="./loja/brilho.webp" fetchpriority="auto" alt="">
+        <img src="./loja/lavagem.webp" fetchpriority="low" alt="">
+        <img src="./loja/interior.webp" fetchpriority="low" alt="">
       </div>
-      <div class="film-tools">
-        <button data-action="toggleShow" class="icon" data-icon="pause" aria-label="Pausar capa"></button>
-        <button data-action="expandHero" class="icon" data-icon="expand" aria-label="Ampliar capa"></button>
-      </div>
-    </section>
-    <section id="produtos" class="catalog" aria-labelledby="title">
-      <div class="wrap">
-        <div class="tools">
-          <h1 id="title">Catálogo<span>.</span></h1>
-          <div class="searchbox">
-            <label class="field" data-icon="search">
-              <input id="query" type="search" placeholder="Buscar produto, marca ou categoria" aria-label="Buscar produto, marca ou categoria" autocomplete="off" enterkeyhint="search" spellcheck="false" aria-controls="grid">
-            </label>
-            <button class="icon" id="erase" data-action="erase" data-icon="x" aria-label="Limpar pesquisa" hidden></button>
+      <div class="wrap hero-inner">
+        <div class="copy">
+          <div aria-live="off" aria-atomic="true" id="message">
+            <p class="kicker"><i class="speed"></i>Estética automotiva</p>
+            <h1><span>Brilho de</span><em>outro nível.</em></h1>
+            <p id="intro">Tudo para lavar, proteger e realçar o brilho do seu carro.</p>
           </div>
-          <button class="link help" data-action="guide" data-icon="spark">Ajuda para escolher</button>
-        </div>
-        <div class="cats" id="categorias">
-          <button class="icon" data-action="categories" aria-label="Todas as categorias" data-icon="grid"></button>
-          <div id="suggestions" hidden aria-label="Sugestões de pesquisa"></div>
-          <div id="tiles" aria-label="Categorias"></div>
-          <button class="icon" data-action="slideCats" aria-label="Ver mais categorias" data-icon="right"></button>
-        </div>
-        <div class="row info">
-          <span id="total" role="status">Carregando catálogo…</span>
-          <div class="catalog-actions">
-            <button data-action="clear" id="clear" hidden>Limpar filtros</button>
-            <button data-action="onlyFavorites" id="only-favorites" aria-pressed="false" data-icon="heart">Favoritos</button>
-            <label data-icon="sort"><select id="order" aria-label="Ordenar produtos">
-              <option value="original">Ordenar</option><option value="up">Menor preço</option><option value="down">Maior preço</option><option value="name">Nome de A a Z</option>
-            </select></label>
+          <div class="ctas">
+            <a href="#produtos" class="primary" data-icon="bag" id="explore"><span>Explorar produtos</span></a>
+            <button data-action="film" class="play" aria-label="Ampliar vídeo"><i data-icon="expand"></i><span>Ampliar</span></button>
           </div>
         </div>
-        <div class="products" id="grid" aria-busy="true"></div>
-        <button id="more" class="secondary" data-action="more" data-icon="plus" hidden>Ver mais produtos</button>
-        <p class="note" id="terms">Confirme preços e disponibilidade com a loja pelo WhatsApp.</p>
-        <noscript>Ative o JavaScript para consultar o catálogo ou fale com a equipe pelo WhatsApp.</noscript>
+        <div class="hero-foot">
+          <div class="steps">
+            <button data-slide="0" aria-label="Vídeo da Black Blue" aria-pressed="true"></button>
+            <button data-slide="1" aria-label="Brilho e proteção" aria-pressed="false"></button>
+            <button data-slide="2" aria-label="Lavagem" aria-pressed="false"></button>
+            <button data-slide="3" aria-label="Interior" aria-pressed="false"></button>
+          </div>
+          <div class="direction">
+            <button class="ring" aria-label="Pausar apresentação" data-action="toggleShow" data-icon="pause"></button>
+            <button class="ring" aria-label="Destaque anterior" data-action="prev" data-icon="left"></button>
+            <button class="ring" aria-label="Próximo destaque" data-action="next" data-icon="right"></button>
+          </div>
+        </div>
       </div>
     </section>
-    <section id="videos" aria-labelledby="cinema-title">
-      <div class="wrap cinema">
-        <div class="bill">
-          <p class="kicker">Black Blue <span>/</span> Vídeos</p>
-          <h2 id="cinema-title">Na prática<span>.</span></h2>
-          <div class="chapters">
-            <button data-clip="0" aria-pressed="true"><b>01</b> Cuidados com o escape <small>0:22</small></button>
-            <button data-clip="1" aria-pressed="false"><b>02</b> Limpeza da moto <small>1:03</small></button>
-          </div>
+    <section class="wrap category" id="categorias" aria-labelledby="cat-title">
+      <div class="row heading">
+        <h2 id="cat-title"><i class="speed"></i>Categorias</h2>
+        <button class="link" data-action="categories" data-icon="grid">Ver todas</button>
+      </div>
+      <div class="tiles" id="tiles"></div>
+    </section>
+    <section class="wrap catalog" id="produtos" aria-labelledby="title">
+      <div class="row heading">
+        <h2 id="title"><i class="speed"></i>Catálogo de produtos</h2>
+        <button class="link" data-action="guide" data-icon="spark">Ajuda para escolher</button>
+      </div>
+      <div class="catalog-controls">
+      <div class="tools">
+        <label class="field searchbox" data-icon="search">
+          <input id="query" type="search" placeholder="Buscar produto ou marca" aria-label="Buscar produto, marca ou aplicação" autocomplete="off" enterkeyhint="search" spellcheck="false" aria-controls="grid">
+        </label>
+        <label class="field" data-icon="grid"><select id="filter" aria-label="Filtrar por categoria"><option value="">Categorias</option></select></label>
+        <label class="field" data-icon="sort"><select id="order" aria-label="Ordenar produtos">
+          <option value="original">Ordenar por</option><option value="up">Menor preço</option><option value="down">Maior preço</option><option value="name">Nome de A a Z</option>
+        </select></label>
+      </div>
+      <div id="suggestions" hidden aria-label="Sugestões de pesquisa"></div>
+      <div class="row info">
+        <span id="total" role="status">Carregando catálogo…</span>
+        <div class="catalog-actions">
+          <button data-action="onlyFavorites" id="only-favorites" aria-pressed="false" data-icon="heart">Favoritos</button>
+          <button data-action="clear" id="clear" hidden>Limpar filtros</button>
         </div>
-        <div class="stage">
+      </div>
+      </div>
+      <div class="products" id="grid" aria-busy="true"></div>
+      <button id="more" class="secondary" data-action="more" data-icon="plus" hidden>Ver mais produtos</button>
+      <p class="note" id="terms"></p>
+      <noscript>Ative o JavaScript para consultar o catálogo ou fale com a equipe pelo WhatsApp.</noscript>
+    </section>
+    <section id="videos" aria-label="Vídeos da Black Blue">
+        <div class="stage" tabindex="0" aria-label="Use as setas para trocar de vídeo" role="group">
           <div class="reel">
             <video playsinline muted preload="none" data-src="./loja/filmes/escape.mp4" aria-label="Cuidados com o escape"></video>
             <video playsinline muted preload="none" data-src="./loja/filmes/motor.mp4" aria-label="Limpeza da moto" hidden></video>
@@ -105,20 +123,10 @@
             <button class="icon" data-action="expand" data-icon="expand" aria-label="Ampliar vídeo"></button>
           </div>
         </div>
-        <div class="queue">
-          <button class="peek" data-action="next" aria-label="Reproduzir próximo vídeo">
-            <img width="288" height="512" loading="lazy" src="./loja/filmes/motor.webp" alt=""><span data-icon="play">A seguir</span>
-          </button>
-          <div class="direction">
-            <button class="ring" data-icon="left" data-action="prev" aria-label="Vídeo anterior"></button>
-            <button class="ring" data-icon="right" data-action="next" aria-label="Próximo vídeo"></button>
-          </div>
-        </div>
-      </div>
     </section>
     <section id="ofertas" class="wrap focus" hidden aria-label="Produtos em destaque">
       <div class="row heading">
-        <h2>Em destaque</h2>
+        <h2><i class="speed"></i>Em destaque</h2>
         <div class="direction">
           <button class="ring" data-icon="left" data-action="back" aria-label="Produtos anteriores"></button>
           <button class="ring" data-icon="right" data-action="forward" aria-label="Próximos produtos"></button>
@@ -128,14 +136,14 @@
     </section>
     <section id="sobre" class="story">
       <div class="wrap">
-        <p class="kicker">Sobre a Black Blue</p>
+        <p class="kicker"><i class="speed"></i>Sobre a Black Blue</p>
         <h2>Desde 2021, <em>em Sergipe.</em></h2>
         <p>Na Black Blue, ajudamos você a escolher o produto certo para cada parte do carro. Nossa loja fica em Nossa Senhora do Socorro e também atende pelo WhatsApp.</p>
         <button data-action="guide" class="primary" data-icon="spark">Qual produto usar?</button>
       </div>
     </section>
     <section id="contato" class="wrap contacts">
-      <h2>Fale com a gente</h2>
+      <h2><i class="speed"></i>Fale com a gente</h2>
       <div class="ways">
         <a href="https://wa.me/5579996551400" target="_blank" rel="noopener noreferrer" data-icon="wa"><span>WhatsApp<strong>(79) 99655-1400</strong></span></a>
         <a href="https://www.instagram.com/blackblue.se/" target="_blank" rel="noopener noreferrer" data-icon="instagram"><span>Instagram<strong>@blackblue.se</strong></span></a>
@@ -148,14 +156,11 @@
   </main>
   <footer><div class="wrap row"><span>© Black Blue Produtos Automotivos</span><button data-action="privacy">Privacidade</button><a href="#inicio">Voltar ao topo</a></div></footer>
   <dialog id="panel" aria-labelledby="dialog-title"><div class="inside"></div></dialog>
+  <button class="catalog-cart primary" data-action="cart" hidden>
+    <span data-icon="bag">Ver carrinho <span data-cart-items></span></span>
+    <strong data-cart-amount></strong>
+  </button>
   <dialog id="zoom" aria-label="Foto ampliada"><button data-action="closeZoom" class="icon" data-icon="x" aria-label="Fechar ampliação"></button><div></div></dialog>
-  <nav class="dock" aria-label="Acesso rápido">
-    <a href="#inicio" data-icon="home">Início</a>
-    <a href="#produtos" data-icon="grid">Catálogo</a>
-    <a href="#videos" data-icon="videos">Vídeos</a>
-    <button data-action="faves" data-icon="heart">Favoritos<b class="badge" data-faves hidden></b></button>
-    <button data-action="cart" data-icon="bag"><span id="cart-label">Carrinho</span><b class="badge" data-count hidden></b></button>
-  </nav>
   <div class="toast" role="status" hidden></div>
 </body>
 </html>
