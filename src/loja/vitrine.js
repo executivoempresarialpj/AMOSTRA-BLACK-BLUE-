@@ -347,11 +347,11 @@ function renderCategories(){
   filter.innerHTML='<option value="">Categorias</option>'+categories.map(c=>`<option value="${e(c)}">${e(c)}</option>`).join('')
   $('#categorias').hidden=!tiles.length
 }
-function photo(p,framed=false){
+function photo(p,{framed=false,eager=false}={}){
   const fit=framed && p.photoFit==='cover'
   const pos=/^\d+(?:\.\d+)?% \d+(?:\.\d+)?%$/.test(p.photoPosition) ? p.photoPosition : '50% 50%'
   const src=/^(https:\/\/|\.\/|\/(?!\/)|assets\/)/i.test(p.image||'') ? p.image : ''
-  return `<span class="photo${fit?' cover':''}">${src?`<img src="${e(src)}" alt="${e(label(p))}" loading="lazy" decoding="async" style="object-position:${fit?pos:'50% 50%'}">`:'<span class="unavailable">Sem foto</span>'}</span>`
+  return `<span class="photo${fit?' cover':''}">${src?`<img src="${e(src)}" alt="${e(label(p))}" loading="${eager?'eager':'lazy'}" decoding="async" style="object-position:${fit?pos:'50% 50%'}">`:'<span class="unavailable">Sem foto</span>'}</span>`
 }
 document.addEventListener('error',ev=>{
   if(ev.target.parentNode && ev.target.matches?.('.photo img')) ev.target.parentNode.innerHTML='<span class="unavailable">Foto indisponível</span>'
@@ -368,7 +368,7 @@ function card(p){
   return `<article class="card">
     <div class="shot">
       ${favoriteButton(p)}
-      <button class="image-trigger" ${show} aria-label="Ver detalhes de ${e(label(p))}">${photo(p,true)}</button>
+      <button class="image-trigger" ${show} aria-label="Ver detalhes de ${e(label(p))}">${photo(p,{framed:true})}</button>
       <div class="photo-tags">
         ${p.volume?`<span class="tag">${e(p.volume)}</span>`:''}
         ${illustrative(p)?'<span class="illustrative">Foto ilustrativa</span>':''}
@@ -386,9 +386,9 @@ function card(p){
     </div>
   </article>`
 }
-function mini(p){
+function mini(p,eager=false){
   return `<button class="mini" data-action="detail" data-i="${p.index}">
-    ${photo(p)}<span><strong>${e(p.name)}</strong><small>${p.volume?e(p.volume)+' · ':''}${money(p.price)}${sample(p)?' · Amostra':''}</small></span>${icon('right')}</button>`
+    ${photo(p,{eager})}<span><strong>${e(p.name)}</strong><small>${p.volume?e(p.volume)+' · ':''}${money(p.price)}${sample(p)?' · Amostra':''}</small></span>${icon('right')}</button>`
 }
 const fold=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
 function near(a,b){
@@ -513,7 +513,7 @@ function apply(records){
   renderList(false)
   const picks=products.filter(p=>/v-floc|blend spray|intense|shiny|restaurax|izer/i.test(p.name))
   $('#ofertas').hidden=picks.length<2
-  $('#picks').innerHTML=picks.map(mini).join('')
+  $('#picks').innerHTML=picks.map(p=>mini(p)).join('')
   updatePicks()
   $('#grid').setAttribute('aria-busy','false')
 }
@@ -616,17 +616,19 @@ function notify(message,withCart=false){
 }
 let detailScroll
 function openPanel(title,markup,kind='drawer'){
+  const isDetail=kind==='detail'
   if(!panel.open)detailScroll=kind==='detail'?window.scrollY:null
   $('.toast').hidden=true
   panel.className=kind
-  panel.querySelector('.inside').innerHTML=`<div class="row panel-head"><h2 id="dialog-title">${e(title)}</h2>
-    <button class="icon" aria-label="Fechar" data-action="close" autofocus>${icon('x')}</button></div>${markup}`
+  panel.querySelector('.inside').innerHTML=`<div class="row panel-head"><h2 id="dialog-title"${isDetail?' tabindex="-1" autofocus':''}>${e(title)}</h2>
+    <button class="icon" aria-label="Fechar" data-action="close"${isDetail?'':' autofocus'}>${icon('x')}</button></div>
+    ${isDetail?`<div class="detail-scroll">${markup}</div>`:markup}`
   if(!panel.open) {
     panel.showModal()
     syncShow()
   }
-  panel.scrollTop=0
-  panel.querySelector('[data-action=close]').focus({preventScroll:true})
+  panel.scrollTo({top:0,behavior:'instant'})
+  panel.querySelector('[autofocus]').focus({preventScroll:true})
 }
 function closePanel(){
   if(panel.open) panel.close()
@@ -668,7 +670,7 @@ function toggleFavorite(p){
 }
 function showFavorites(){
   const saved=products.filter(p=>favorites.has(p.id))
-  openPanel('Favoritos',saved.length?`<div class="stack">${saved.map(mini).join('')}</div>`:
+  openPanel('Favoritos',saved.length?`<div class="stack">${saved.map(p=>mini(p)).join('')}</div>`:
     `<div class="empty">${icon('heart')}<h3>Seus favoritos ficam aqui.</h3><p class="muted">Toque no coração de um produto para guardar sua seleção.</p><button data-category="" class="primary">Ver produtos</button></div>`)
 }
 function stepper(p,n,context){
@@ -684,11 +686,12 @@ function detail(p){
   quantity=1
   const related=products.filter(r=>r!==p).sort((a,b)=>Number(b.category===p.category)-Number(a.category===p.category)).slice(0,3)
   const message=`Olá! Gostaria de consultar ${label(p)}. Poderiam confirmar o preço, a disponibilidade e as condições de entrega?`
+  const image=photo(p,{framed:true,eager:true})
   openPanel('Produto', `
     ${fromCart?'<button class="link back-to-cart" data-action="cart">Voltar ao carrinho</button>':''}
     <div class="detail-main">
       <div class="big-shot">
-        ${p.image?`<button class="zoom-trigger" data-action="zoom" aria-label="Ampliar foto">${photo(p,true)}${icon('expand')}</button>`:photo(p,true)}${favoriteButton(p)}
+        ${p.image?`<button class="zoom-trigger" data-action="zoom" aria-label="Ampliar foto">${image}${icon('expand')}</button>`:image}${favoriteButton(p)}
         ${illustrative(p)?'<div class="photo-tags"><span class="illustrative">Foto ilustrativa</span></div>':''}
       </div>
       <div class="detail-content">
@@ -715,7 +718,7 @@ function detail(p){
         </div>
       </div>
     </div>
-    ${related.length?`<h3 class="detail-more">Veja também</h3><div class="related-grid">${related.map(mini).join('')}</div>`:''}`,'detail')
+    ${related.length?`<h3 class="detail-more">Veja também</h3><div class="related-grid">${related.map(p=>mini(p,true)).join('')}</div>`:''}`,'detail')
 }
 function add(p,n=1){
   const old=cart.get(p.id)||0
@@ -803,7 +806,7 @@ const actions={
   play:playClip,sound:toggleSound,expand:expandClip,
   search:()=>{$('#produtos').scrollIntoView({behavior:'instant'});query.focus({preventScroll:true})},
   zoom:()=>{
-    $('#zoom div').innerHTML=photo(currentItem)
+    $('#zoom div').innerHTML=photo(currentItem,{eager:true})
     $('#zoom').showModal()
   },
   closeZoom:()=>$('#zoom').close(),

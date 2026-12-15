@@ -412,7 +412,35 @@ dialog.drawer{width:min(100%,478px);max-width:100%;margin:0 0 0 auto;height:100d
 .detail,.cart-panel{background:#0a1019;border-color:#2d3b52}
 .detail .panel-head,.cart-panel .panel-head{background:#0a1019}
 .detail .panel-head h2{font-size:1.15rem;color:#b7c7df}
-.detail{width:min(95vw,1000px)}
+.detail{
+  --detail-max-height:90vh;
+  --detail-max-height:90dvh;
+  --detail-padding:clamp(12px,4.4vw,27px);
+  width:min(95vw,1000px);
+  max-height:var(--detail-max-height);
+  overflow:hidden;
+}
+.detail .inside{
+  display:flex;
+  flex-direction:column;
+  max-height:calc(var(--detail-max-height) - 2px);
+  padding:0;
+}
+.detail .panel-head{
+  position:static;
+  flex:none;
+  margin:0;
+  padding-inline:var(--detail-padding);
+}
+.detail .panel-head h2:focus{outline:none}
+.detail-scroll{
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior-y:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#526780 transparent;
+  padding:16px var(--detail-padding) calc(24px + env(safe-area-inset-bottom));
+}
 .detail-main{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:clamp(16px,3vw,32px)}
 .big-shot{height:clamp(330px,38vw,480px);border:1px solid #30486b;border-radius:18px}
 .detail-content{display:grid;gap:16px;min-width:0}
@@ -461,12 +489,23 @@ dialog.drawer{width:min(100%,478px);max-width:100%;margin:0 0 0 auto;height:100d
   .catalog-controls .info{font-size:.79rem}
   .catalog-actions{gap:2px}
   .catalog-actions button{padding-inline:6px}
-  .detail,.cart-panel{width:min(100%,600px);border-radius:18px 18px 0 0;margin:auto auto 0;max-height:94dvh}
+  .cart-panel{width:min(100%,600px);border-radius:18px 18px 0 0;margin:auto auto 0;max-height:94dvh}
+  .detail{
+    --detail-max-height:calc(100vh - 12px);
+    --detail-max-height:calc(100dvh - max(12px,env(safe-area-inset-top)));
+    position:fixed;
+    inset:auto 0 0;
+    width:min(100%,600px);
+    max-width:100%;
+    margin:0 auto;
+    border-radius:18px 18px 0 0;
+  }
   .detail-main{grid-template-columns:minmax(0,1fr);gap:15px}
   .big-shot{height:clamp(210px,60vw,310px)}
   .detail-content{gap:12px}
   .detail-title h3{font-size:1.55rem}
   .related-grid{grid-template-columns:minmax(0,1fr)}
+  .related-grid .mini .photo{width:58px;height:66px}
   .cart-layout{grid-template-columns:minmax(0,1fr);gap:12px}
   .cart-panel .line{grid-template-columns:53px minmax(0,1fr) 34px;gap:8px}
   .cart-panel .line .photo{width:53px;height:62px}
