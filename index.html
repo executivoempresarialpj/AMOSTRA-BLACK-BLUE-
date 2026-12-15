@@ -39,20 +39,17 @@
   <main>
     <section id="inicio" class="hero" aria-label="Destaques Black Blue" aria-roledescription="carrossel">
       <div class="slides" aria-hidden="true">
-        <div class="slide shown">
-          <img src="./loja/produtos/2827-foto.webp" width="800" height="800" alt="" decoding="async" fetchpriority="high">
-          <img src="./loja/produtos/2695.webp" width="800" height="800" alt="" decoding="async" fetchpriority="high">
-          <img src="./loja/produtos/2776.webp" width="800" height="800" alt="" decoding="async" fetchpriority="high">
+        <div class="slide slide-film shown">
+          <video id="hero-film" muted playsinline preload="auto" disablepictureinpicture poster="./loja/filmes/capa-m.webp">
+            <source src="./loja/filmes/capa-m.mp4" media="(max-width:700px)" type="video/mp4">
+            <source src="./loja/filmes/capa.mp4" type="video/mp4">
+          </video>
         </div>
-        <div class="slide">
-          <img src="./loja/produtos/2806-foto.webp" width="800" height="800" alt="" decoding="async" fetchpriority="low">
-          <img src="./loja/produtos/2811-foto.webp" width="800" height="800" alt="" decoding="async" fetchpriority="low">
-          <img src="./loja/produtos/2805-foto.webp" width="800" height="800" alt="" decoding="async" fetchpriority="low">
+        <div class="slide slide-photo exterior">
+          <img src="./loja/capa-exterior.webp" width="1440" height="810" alt="" decoding="async" fetchpriority="low">
         </div>
-        <div class="slide">
-          <img src="./loja/produtos/2928-foto.webp" width="800" height="800" alt="" decoding="async" fetchpriority="low">
-          <img src="./loja/produtos/2926-foto.webp" width="800" height="800" alt="" decoding="async" fetchpriority="low">
-          <img src="./loja/produtos/2925.webp" width="800" height="800" alt="" decoding="async" fetchpriority="low">
+        <div class="slide slide-photo">
+          <img src="./loja/capa-interior.webp" width="1440" height="810" alt="" decoding="async" fetchpriority="low">
         </div>
       </div>
       <div class="wrap hero-inner">
@@ -64,14 +61,14 @@
           </div>
           <div class="ctas">
             <a href="#produtos" class="primary" data-icon="bag" id="explore"><span>Ver catálogo</span></a>
-            <button data-action="film" class="play" aria-label="Ver vídeo da loja"><i data-icon="play"></i><span>Ver vídeo</span></button>
+            <button data-action="film" class="play" aria-label="Ampliar vídeo da loja"><i data-icon="expand"></i><span>Ampliar vídeo</span></button>
           </div>
         </div>
         <div class="hero-foot">
           <div class="steps">
-            <button data-slide="0" aria-label="Produtos automotivos" aria-pressed="true"></button>
+            <button data-slide="0" aria-label="Vídeo da Black Blue" aria-pressed="true"></button>
             <button data-slide="1" aria-label="Limpeza e proteção" aria-pressed="false"></button>
-            <button data-slide="2" aria-label="Fluidos para radiador" aria-pressed="false"></button>
+            <button data-slide="2" aria-label="Cuidados com o interior" aria-pressed="false"></button>
           </div>
           <div class="direction">
             <button class="ring" aria-label="Pausar apresentação" data-action="toggleShow" data-icon="pause"></button>

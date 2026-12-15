@@ -38,14 +38,17 @@ $$('[data-icon]').forEach(el => el.insertAdjacentHTML('afterbegin', icon(el.data
 const slides = [
   [$('.hero h1 span').textContent,$('.hero h1 em').textContent,$('#intro').textContent,$('#explore span').textContent,''],
   ['Limpeza','e proteção','Confira desengraxantes, limpadores, ceras e outros produtos para cuidar do seu veículo.','Ver catálogo',''],
-  ['Fluidos para','radiador','Veja os fluidos e aditivos para o sistema de arrefecimento do seu veículo.','Ver arrefecimento','Arrefecimento']
+  ['Cuidados com','o interior','Encontre limpadores para bancos, painel e revestimentos.','Ver limpeza interna','Limpeza interna']
 ]
 const hero = $('.hero')
+const heroFilm = $('#hero-film')
+const mobileCover = matchMedia('(max-width:700px)')
+const coverVideo = () => './loja/filmes/capa' + (mobileCover.matches ? '-m' : '') + '.mp4'
 const media = $$('.slides .slide')
 const toggle = $('[data-action=toggleShow]')
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 let current = 0, paused = motion.matches, inView = true
-let timer
+let timer, playbackRequest = 0
 
 function canRun() {
   return !paused && inView && !document.hidden && !panel.open
@@ -57,11 +60,33 @@ function updateToggle() {
   toggle.innerHTML = icon(paused ? 'play' : 'pause')
   $('#message').setAttribute('aria-live',paused ? 'polite' : 'off')
 }
+function advanceFilm() {
+  if(current===0 && canRun()) changeSlide(1)
+}
 function syncShow() {
   syncClips()
   clearTimeout(timer)
-  if(canRun()) timer = setTimeout(()=>changeSlide(current+1),8000)
+  const request = ++playbackRequest
+  if(current!==0 || !canRun()) heroFilm.pause()
+  if(!canRun()) return
+  if(current!==0) {
+    timer = setTimeout(()=>changeSlide(current+1),8000)
+    return
+  }
+  if(heroFilm.error || heroFilm.ended) return advanceFilm()
+  // Leave time to see the poster if autoplay is blocked or the video stalls.
+  timer = setTimeout(advanceFilm,12000)
+  heroFilm.play()?.catch(()=>{
+    if(request===playbackRequest && current===0 && canRun()) {
+      clearTimeout(timer)
+      timer = setTimeout(advanceFilm,6500)
+    }
+  })
 }
+heroFilm.addEventListener('ended',advanceFilm)
+heroFilm.addEventListener('playing',()=>{
+  if(current!==0 || !canRun()) heroFilm.pause()
+})
 toggle.addEventListener('click',()=>{
   paused = !paused
   updateToggle()
@@ -83,6 +108,7 @@ if('IntersectionObserver' in window) {
 function changeSlide(i) {
   const previous = current
   current = (i + slides.length) % slides.length
+  if(current===0 && previous!==0 && heroFilm.readyState) heroFilm.currentTime=0
   const [title, accent, intro, label] = slides[current]
   media.forEach((el,n) => el.classList.toggle('shown', n===current))
   $$('[data-slide]').forEach((b,n) => b.setAttribute('aria-pressed', n===current))
@@ -90,6 +116,13 @@ function changeSlide(i) {
   $('.hero h1 em').textContent = accent
   $('#intro').textContent = intro
   $('#explore span').textContent = label
+  const filmButton = $('[data-action=film]')
+  const filmLabel = current===0 ? 'Ampliar vídeo' : 'Ver vídeo'
+  const filmIcon = current===0 ? 'expand' : 'play'
+  filmButton.querySelector('span').textContent = filmLabel
+  filmButton.querySelector('i').dataset.icon = filmIcon
+  filmButton.querySelector('i').innerHTML = icon(filmIcon)
+  filmButton.setAttribute('aria-label',filmLabel+' da loja')
   if(previous!==current){
     $('#message').classList.remove('reveal')
     requestAnimationFrame(()=>requestAnimationFrame(()=>$('#message').classList.add('reveal')))
@@ -761,7 +794,7 @@ function privacy(){
 const actions={
   menu:()=>openPanel('Menu',`<div class="stack"><nav>${$$('#links a').map(a=>`<a href="${a.hash}" data-action="close">${a.textContent}</a>`).join('')}<a href="#ofertas" data-action="close" ${$('#ofertas').hidden?'hidden':''}>Em destaque</a></nav>${contact()}</div>`),
   close:closePanel, prev:()=>changeSlide(current-1),next:()=>changeSlide(current+1),
-  film:()=>openPanel('Black Blue',`<video src="${e(matchMedia('(max-width:700px)').matches?'./loja/filmes/capa-m.mp4':'./loja/filmes/capa.mp4')}" controls muted autoplay playsinline aria-label="Apresentação da Black Blue"></video>`,'film'),
+  film:()=>openPanel('Black Blue',`<video src="${e(heroFilm.currentSrc || coverVideo())}" controls muted autoplay playsinline aria-label="Apresentação da Black Blue"></video>`,'film'),
   play:playClip,sound:toggleSound,expand:expandClip,
   search:()=>{$('#produtos').scrollIntoView({behavior:'instant'});query.focus({preventScroll:true})},
   zoom:()=>{
