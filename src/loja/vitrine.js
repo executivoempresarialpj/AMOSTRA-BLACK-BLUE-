@@ -14,7 +14,7 @@ function prices(p, qty=1){
   return {pix:pix * qty, card:card * qty}
 }
 function priceBlock({pix,card}){
-  return `<span class="prices"><b>${reais(pix)}</b><span class="pix-label">no Pix</span>
+  return `<span class="prices"><span class="pix"><span class="pix-label">No Pix</span> <b>${reais(pix)}</b></span>
     <span class="credit"><b>${reais(card)}</b> no cartão parcelado</span></span>`
 }
 const e = value => String(value ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
@@ -336,7 +336,7 @@ function sync(persist=true) {
   $('[data-faves]').textContent=favorites.size
   catalogCart.hidden = !count || !catalogVisible
   $('[data-cart-items]').textContent = `· ${count}`
-  $('[data-cart-amount]').textContent = reais(totals().pix)+' no Pix'
+  $('[data-cart-amount]').textContent = 'No Pix '+reais(totals().pix)
   products.forEach(updateCard)
   if(!persist || !ready || failed) return
   try {
@@ -617,12 +617,13 @@ $('#explore').addEventListener('click',()=>choose(slides[current][4],false))
 
 
 let toastTimer
-function notify(message,withCart=false){
+function notify(message,withCart=false,offer=""){
   clearTimeout(toastTimer)
   const toast=$('.toast')
-  toast.innerHTML=e(message)+(withCart?'<button data-action="cart">Ver carrinho</button>':'')
+  toast.innerHTML=`<span>${e(message)}</span>`+(withCart?'<button data-action="cart">Ver carrinho</button>':'')+offer
+  toast.classList.toggle('with-offer',Boolean(offer))
   toast.hidden=false
-  toastTimer=setTimeout(()=>toast.hidden=true,3500)
+  toastTimer=setTimeout(()=>toast.hidden=true,offer?12000:3500)
 }
 let detailScroll
 function openPanel(title,markup,kind='drawer'){
@@ -734,14 +735,26 @@ function add(p,n=1){
   const old=cart.get(p.id)||0
   cart.set(p.id,Math.min(99,old+n))
   sync()
-  if(panel.querySelector('.back-to-cart')) {
+  if((panel.open && panel.classList.contains('cart-panel')) || panel.querySelector('.back-to-cart')) {
     renderCart()
     return
   }
   closePanel()
-  notify(old+n>99?'Limite de 99 unidades por produto.':`${p.name} adicionado ao carrinho`,true)
+  notify(old+n>99?'Limite de 99 unidades por produto.':`${p.name} adicionado ao carrinho`,true,old<99?flannelOffer():'')
 }
 const selected=()=>products.filter(p=>cart.has(p.id))
+function flannelOffer(){
+  if(selected().some(p=>fold(p.name).includes('flanela'))) return ''
+  const flannel=products.filter(p=>fold(p.name).includes('flanela de microfibra')).sort((a,b)=>a.price-b.price)[0]
+  if(!flannel) return ''
+  return `<div class="flannel-offer">
+    ${photo(flannel,{eager:true})}
+    <div><strong>Que tal uma flanela?</strong>
+      <small>Microfibra ${e(flannel.volume)} · ${reais(prices(flannel).pix)} no Pix</small>
+      <button type="button" class="secondary" data-action="add" data-i="${flannel.index}">Adicionar flanela</button>
+    </div>
+  </div>`
+}
 function totals(){
   return selected().reduce((sum,p)=>{
     const item=prices(p,cart.get(p.id))
@@ -755,7 +768,7 @@ function quote(){
     return `• ${qty} × ${label(p)}${sample(p)?' (amostra)':''} — ${reais(item.pix)} no Pix ou ${reais(item.card)} no cartão`
   })
   const sum=totals()
-  return `Gostaria de um orçamento para os itens abaixo.
+  return `Gostaria de fazer este pedido.
 
 ${lines.join('\n')}
 
@@ -767,7 +780,7 @@ Poderiam confirmar a disponibilidade e o prazo de entrega?`
 function renderCart(){
   const list=selected()
   if(!list.length){
-    openPanel('Seu carrinho',`<div class="empty">${icon('bag')}<h3>Seu carrinho está vazio.</h3><p class="muted">Adicione produtos para pedir um orçamento pelo WhatsApp.</p><button class="primary" data-category="">Explorar produtos</button></div>`)
+    openPanel('Seu carrinho',`<div class="empty">${icon('bag')}<h3>Seu carrinho está vazio.</h3><p class="muted">Adicione produtos para finalizar seu pedido pelo WhatsApp.</p><button class="primary" data-category="">Explorar produtos</button></div>`)
     return
   }
   const rows=list.map(p=>`<div class="line" data-line="${p.index}">
@@ -781,12 +794,13 @@ function renderCart(){
   </div>`).join('')
   openPanel('Seu carrinho',`<div class="cart-layout">
     <section class="cart-lines" aria-label="Produtos no carrinho">${rows}</section>
-    <section class="summary" aria-label="Resumo do orçamento">
-    <h3>Resumo do orçamento</h3>
+    <section class="summary" aria-label="Resumo do pedido">
+    <h3>Resumo do pedido</h3>
     <div class="row muted"><span>Entrega</span><span>A consultar</span></div>
     <div>Total estimado<div data-sum>${priceBlock(totals())}</div></div>
-    <a id="quote" class="primary" href="${whatsapp(quote())}" ${external}>${icon('wa')}Pedir orçamento</a>
-    <button class="secondary" data-action="copy">${icon('copy')}Copiar orçamento</button>
+    ${flannelOffer()}
+    <a id="quote" class="primary" href="${whatsapp(quote())}" ${external}>${icon('wa')}Finalizar pedido</a>
+    <button class="secondary" data-action="copy">${icon('copy')}Copiar pedido</button>
     <p id="result" class="muted" role="status" hidden></p>
     <button class="link" data-action="close">Continuar escolhendo</button>
     <p class="note">${list.some(sample)?'Os preços de amostra são ilustrativos. ':''}Combine pagamento, entrega ou retirada com a loja pelo WhatsApp.</p>
@@ -812,14 +826,14 @@ function adjust(p,context,delta){
 }
 async function copyCart(){
   const result=$('#result')
-  try{await navigator.clipboard.writeText(quote());result.textContent='Orçamento copiado.'}
+  try{await navigator.clipboard.writeText(quote());result.textContent='Pedido copiado.'}
   catch{result.textContent='Selecione e copie o texto a seguir. '+quote()}
   result.hidden=false
 }
 function privacy(){
   openPanel('Privacidade',`<div class="stack">
     <h3>Sua seleção</h3><p>Este navegador guarda os códigos e as quantidades no carrinho e os códigos dos seus favoritos. Também armazena temporariamente o catálogo público para acelerar a consulta. Você pode apagar suas seleções a qualquer momento.</p>
-    <h3>Serviços externos</h3><p>Ao abrir o WhatsApp, a lista do orçamento vai no link da conversa. A loja recebe a mensagem quando você confirma o envio. O WhatsApp, o Instagram e o Google Maps têm suas próprias políticas de privacidade.</p>
+    <h3>Serviços externos</h3><p>Ao abrir o WhatsApp, a lista do pedido vai no link da conversa. A loja recebe a mensagem quando você confirma o envio. O WhatsApp, o Instagram e o Google Maps têm suas próprias políticas de privacidade.</p>
     <button data-action="clearCart" class="secondary">Apagar meu carrinho</button>
     <button data-action="clearFavorites" class="secondary">Apagar meus favoritos</button>
   </div>`,'privacy')
