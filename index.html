@@ -31,7 +31,7 @@
         <button data-action="search" class="icon" aria-label="Buscar produtos" data-icon="search"></button>
         <button data-action="faves" class="icon" aria-label="Favoritos" data-icon="heart"><b class="badge" data-faves hidden></b></button>
         <button data-action="cart" class="icon" aria-label="Abrir carrinho" data-icon="bag"><b class="badge" data-count>0</b></button>
-        <a class="primary top-chat" href="https://wa.me/5579996551400" target="_blank" rel="noopener noreferrer" data-icon="wa">WhatsApp</a>
+        <a class="primary top-chat" href="https://wa.me/5579996551400?text=Ol%C3%A1%21" target="_blank" rel="noopener noreferrer" data-icon="wa">WhatsApp</a>
         <button data-action="menu" class="icon menu" aria-label="Abrir menu" data-icon="menu"></button>
       </div>
     </div>
@@ -139,18 +139,37 @@
       </div>
       <div id="picks"></div>
     </section>
-    <section id="sobre" class="story">
+    <section id="sobre" class="story" aria-labelledby="story-title">
       <div class="wrap">
-        <p class="kicker"><i class="speed"></i>Sobre a Black Blue</p>
-        <h2>Sua loja <em>de produtos automotivos</em></h2>
-        <p>Desde 2021, a Black Blue vende produtos automotivos em Nossa Senhora do Socorro. Consulte o catálogo e fale com a equipe pelo WhatsApp para escolher os produtos e combinar a compra.</p>
-        <button data-action="guide" class="primary" data-icon="spark">Qual produto usar?</button>
+        <div class="story-main">
+          <div class="story-copy">
+            <p class="kicker"><i class="speed"></i>Sobre a Black Blue</p>
+            <h2 id="story-title">Referência em produtos automotivos</h2>
+            <p>Desde 2021, a Black Blue é uma loja de produtos automotivos em Nossa Senhora do Socorro, Sergipe. Você encontra no nosso catálogo produtos para limpeza e proteção, além de acessórios, óleos e fluidos.</p>
+            <a href="#contato" class="primary">Fale com a equipe</a>
+          </div>
+          <img class="story-image" src="./loja/black-blue-institucional.webp" alt="Carro preto sob iluminação azul" loading="lazy" width="960" height="720">
+        </div>
+        <div class="story-info">
+          <article>
+            <h3>Ajuda para escolher</h3>
+            <p>Conte para a gente o que você procura. A equipe pode orientar você na escolha dos produtos para o seu veículo.</p>
+          </article>
+          <article>
+            <h3>Como comprar</h3>
+            <p>Monte o carrinho e envie seu orçamento pelo WhatsApp. Combine o pagamento no Pix ou no cartão parcelado sem juros com a loja.</p>
+          </article>
+          <article>
+            <h3>Visite a Black Blue</h3>
+            <p>Estamos na Av. Coletora C, em Nossa Senhora do Socorro, SE. Fale com a equipe para confirmar o horário de atendimento.</p>
+          </article>
+        </div>
       </div>
     </section>
     <section id="contato" class="wrap contacts">
       <h2><i class="speed"></i>Fale com a gente</h2>
       <div class="ways">
-        <a href="https://wa.me/5579996551400" target="_blank" rel="noopener noreferrer" data-icon="wa"><span>WhatsApp<strong>(79) 99655-1400</strong></span></a>
+        <a href="https://wa.me/5579996551400?text=Ol%C3%A1%21" target="_blank" rel="noopener noreferrer" data-icon="wa"><span>WhatsApp<strong>(79) 99655-1400</strong></span></a>
         <a href="https://www.instagram.com/blackblue.se/" target="_blank" rel="noopener noreferrer" data-icon="instagram"><span>Instagram<strong>@blackblue.se</strong></span></a>
         <a href="https://www.google.com/maps/search/?api=1&amp;query=Black+Blue+Produtos+Automotivos+Avenida+Coletora+C+Nossa+Senhora+do+Socorro+SE" target="_blank" rel="noopener noreferrer" data-icon="pin"><span>Nossa Senhora do Socorro, SE<strong>Av. Coletora C</strong></span></a>
       </div>
@@ -160,7 +179,7 @@
       <details><summary>Como encontro a loja?</summary><p>Use o endereço acima para abrir o mapa. Antes de sair, confirme o ponto de atendimento e o horário pelo WhatsApp.</p></details>
     </section>
   </main>
-  <footer><div class="wrap row"><span>© Black Blue Produtos Automotivos</span><button data-action="privacy">Privacidade</button><a href="#inicio">Voltar ao topo</a></div></footer>
+  <footer><div class="wrap row"><span>© Black Blue Produtos Automotivos</span><a href="#sobre">Sobre a Black Blue</a><a href="#contato">Contato</a><button data-action="privacy">Privacidade</button><a href="#inicio">Voltar ao topo</a></div></footer>
   <dialog id="panel" aria-labelledby="dialog-title"><div class="inside"></div></dialog>
   <button class="catalog-cart primary" data-action="cart" hidden>
     <span data-icon="bag">Ver carrinho <span data-cart-items></span></span>

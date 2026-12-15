@@ -6,7 +6,7 @@ const filter = $('#filter')
 const order = $('#order')
 const currency = new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'})
 const money = value => currency.format(value)
-const pixDiscount = 9
+const pixDiscount = 10
 const reais = cents => money(cents / 100)
 function prices(p, qty=1){
   const card = Math.round(p.price * 100)
@@ -14,12 +14,12 @@ function prices(p, qty=1){
   return {pix:pix * qty, card:card * qty}
 }
 function priceBlock({pix,card}){
-  return `<span class="prices"><b>${reais(pix)}</b><span class="pix-label">no Pix · ${pixDiscount}% off</span>
-    <span class="credit"><b>${reais(card)}</b> no cartão parcelado sem juros</span></span>`
+  return `<span class="prices"><b>${reais(pix)}</b><span class="pix-label">no Pix</span>
+    <span class="credit"><b>${reais(card)}</b> no cartão parcelado</span></span>`
 }
 const e = value => String(value ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 const normalize = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'')
-const whatsapp = message => 'https://wa.me/5579996551400?text=' + encodeURIComponent(message)
+const whatsapp = message => 'https://wa.me/5579996551400?text=' + encodeURIComponent('Olá! ' + message)
 const external = 'target="_blank" rel="noopener noreferrer"'
 const icons = {
   mute:'M3 9h4l5-4v14l-5-4H3ZM16 10l5 5m-5 0 5-5',
@@ -309,12 +309,12 @@ activePage()
 
 // The panel controls inventory, names, photo framing and prices.
 const portraits = [
-  ['Lavagem','Produtos para lavagem','Remover sujeira da pintura','2776'],
-  ['Proteção e brilho','Proteção e brilho','Proteger a pintura e realçar o brilho','2827-foto'],
-  ['Limpeza interna','Interior','Limpar bancos e revestimentos','2695'],
-  ['Pneus e acabamento','Pneus','Cuidar dos pneus e borrachas','2704'],
-  ['Vidros','Vidros','Limpar os vidros','2766'],
-  ['Plásticos','Plásticos','Renovar as peças plásticas','2707']
+  [['Lavagem','Lavagem automotiva'],'Produtos para lavagem','Remover sujeira da pintura','lavagem'],
+  [['Proteção e brilho','Ceras e proteção'],'Proteção e brilho','Proteger a pintura e realçar o brilho','pintura'],
+  [['Limpeza interna'],'Interior','Limpar bancos e revestimentos','interior'],
+  [['Pneus e acabamento','Pneus'],'Pneus','Cuidar dos pneus e borrachas','pneus'],
+  [['Vidros'],'Vidros','Limpar os vidros','vidros'],
+  [['Plásticos'],'Plásticos','Renovar as peças plásticas','plasticos']
 ]
 let products=[], categories=[], favorites = new Set(), cart = new Map()
 let ready=false, failed=false, demo=false, limit=12, currentItem, quantity=1, pendingCategory=''
@@ -345,13 +345,14 @@ function sync(persist=true) {
   } catch { /* The selection still works in memory. */ }
 }
 const photoSource = value => /^(https:\/\/|\.\/|\/(?!\/)|assets\/)/i.test(value||'') ? value : ''
+const findCategory = names => names.map(name=>categories.find(c=>normalize(c)===normalize(name))).find(Boolean)
 function renderCategories(){
-  const tiles=portraits.map(([name,short,,image])=>({cat:categories.find(c=>normalize(c)===normalize(name)),short,image})).filter(v=>v.cat)
+  const tiles=portraits.map(([names,short,,image])=>({cat:findCategory(names),short,image})).filter(v=>v.cat)
   categories.forEach(cat=>{
-    if(tiles.length<6 && !tiles.some(t=>t.cat===cat)) tiles.push({cat,short:cat,src:products.find(p=>p.category===cat && photoSource(p.image))?.image})
+    if(tiles.length<6 && !tiles.some(t=>t.cat===cat)) tiles.push({cat,short:cat,image:'pintura'})
   })
-  $('#tiles').innerHTML=tiles.map(({cat,short,image,src})=>`<button class="tile" data-category="${e(cat)}" aria-label="${e(cat)}" aria-pressed="false">
-    ${image||src?`<img class="tile-art" src="${e(src||'./loja/produtos/'+image+'.webp')}" alt="" loading="lazy" width="200" height="160">`:''}
+  $('#tiles').innerHTML=tiles.map(({cat,short,image})=>`<button class="tile" data-category="${e(cat)}" aria-label="${e(cat)}" aria-pressed="false">
+    <img class="tile-art" src="./loja/categorias/${image}.webp" alt="" loading="lazy" width="480" height="420">
     <span>${e(short)}</span></button>`).join('')
   filter.innerHTML='<option value="">Categorias</option>'+categories.map(c=>`<option value="${e(c)}">${e(c)}</option>`).join('')
   $('#categorias').hidden=!tiles.length
@@ -657,7 +658,7 @@ function contact(msg='Gostaria de ajuda para escolher produtos para o meu carro.
 }
 function guide(showAll){
   const entries=showAll? categories.map(c=>[c,c]) :
-    portraits.map(([name,,goal])=>[categories.find(c=>normalize(c)===normalize(name)),goal]).filter(([cat])=>cat)
+    portraits.map(([names,,goal])=>[findCategory(names),goal]).filter(([cat])=>cat)
   const rows=entries.map(([cat,title])=>{
     const n=products.filter(p=>p.category===cat).length
     return `<button class="group row" data-category="${e(cat)}">${e(title)}<small>${n} ${n===1?'item':'itens'}</small></button>`
@@ -758,7 +759,7 @@ function quote(){
 
 ${lines.join('\n')}
 
-Total no Pix (${pixDiscount}% de desconto): ${reais(sum.pix)}
+Total no Pix: ${reais(sum.pix)}
 Total no cartão parcelado sem juros: ${reais(sum.card)}
 
 Poderiam confirmar a disponibilidade e o prazo de entrega?`
