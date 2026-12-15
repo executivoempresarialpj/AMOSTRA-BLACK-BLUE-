@@ -71,7 +71,7 @@ svg{width:22px;height:22px;flex:none;pointer-events:none}
   border-radius:12px;box-shadow:0 16px 65px #0007;
 }
 .slide-photo{left:40%}
-.slide-photo img{width:100%;height:100%;object-fit:cover;object-position:center}
+.slide-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center}
 
 .slide-photo::after{
   content:"";position:absolute;inset:0;
@@ -612,3 +612,9 @@ html:has(.large){overflow:hidden}
 @media(min-width:701px) and (orientation:landscape) and (max-aspect-ratio:3/2){
   .rear img{object-fit:contain}
 }
+
+a .whatsapp-logo{
+  width:26px;height:26px;padding:4px;
+  background:#25d366;border-radius:50%;color:white;fill:white;
+}
+.ways a .whatsapp-logo{width:40px;height:40px;padding:6px;background:#25d366}
