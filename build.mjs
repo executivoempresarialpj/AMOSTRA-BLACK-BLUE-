@@ -8,7 +8,7 @@ if (env.filter(name => process.env[name]).length === 1) throw new Error('Configu
 await mkdir('dist/admin', { recursive: true })
 await Promise.all([
   build({
-    entryPoints: { 'admin/painel': 'src/admin.js', catalogo: 'src/catalog.js' },
+    entryPoints: { 'admin/painel': 'src/admin.js', 'admin/site': 'src/site-admin.js', catalogo: 'src/catalog.js', site: 'src/site.js' },
     bundle: true,
     minify: true,
     format: 'esm',
@@ -18,7 +18,7 @@ await Promise.all([
   }),
   copyFile('index.html', 'dist/index.html'),
   cp('src/loja', 'dist/loja', {recursive:true}),
-  ...['index.html', 'painel.css', 'modelo.csv'].map(file => copyFile('admin/' + file, 'dist/admin/' + file))
+  ...['index.html', 'painel.css', 'modelo.csv', 'site.html', 'site.css'].map(file => copyFile('admin/' + file, 'dist/admin/' + file))
 ])
 
 // Import only product photography. The original page
