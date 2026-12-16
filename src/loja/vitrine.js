@@ -57,8 +57,8 @@ const heroFilm = $('#hero-film')
 const exploreTitle = $('#explore span')
 const slides = [
   {title:heroTitle.textContent, accent:heroAccent.textContent, action:exploreTitle.textContent},
-  {title:'Limpeza A Fundo', accent:'Com Mais Brilho', action:'Ver Catálogo'},
-  {title:'Proteção Da Pintura', accent:'Brilho Que Dura', action:'Ver Produtos', category:'Proteção e brilho'}
+  {title:'Limpeza que se vê', accent:'Brilho que fica', action:'Ver Catálogo'},
+  {title:'Proteção para a pintura', accent:'Brilho por mais tempo', action:'Ver Produtos', category:'Proteção e brilho'}
 ]
 const filmIndex = 1
 const media = $$('.slides .slide')

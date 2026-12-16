@@ -642,6 +642,7 @@ a .whatsapp-logo{width:22px;height:22px;fill:currentColor}
   font-family:Manrope,Arial,sans-serif;
   font-weight:700;
   letter-spacing:-.035em;
+  text-transform:none;
 }
 @media(max-width:700px),(orientation:portrait){
   .hero:not(.showing-film) #message{
@@ -671,13 +672,25 @@ a .whatsapp-logo{width:22px;height:22px;fill:currentColor}
   .hero:not(.showing-film) .ctas{margin-top:0}
 }
 @media(min-width:701px) and (orientation:landscape){
-  .slide-film{inset:0 0 70px}
-  .hero.showing-film .copy{
-    max-width:38%;
-    padding:18px 22px;
-    margin-left:-22px;
-    border-radius:12px;
-    background:linear-gradient(90deg,rgba(2,5,9,.88),rgba(2,5,9,.48) 70%,transparent);
+  .hero-inner{
+    min-height:56.25vw;
+    justify-content:flex-end;
+    padding-block:24px clamp(84px,8vw,130px);
+  }
+  .slide-film{inset:0}
+  .slide-film:not(.has-played)::after{background-image:url(filmes/capa.webp)}
+  .slide-film::before{
+    content:"";
+    position:absolute;
+    z-index:1;
+    inset:0;
+    background:radial-gradient(ellipse at 0% 100%,#041022ed,transparent 63%),
+      linear-gradient(0deg,#041022ad,transparent 24%);
+  }
+  .hero .copy,.hero.showing-film .copy{max-width:47%}
+  .hero h1{
+    font-size:clamp(1.65rem,3.25vw,3.5rem);
+    line-height:1.06;
   }
 }
 
