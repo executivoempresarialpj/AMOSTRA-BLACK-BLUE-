@@ -52,13 +52,13 @@ function icon(name) {
 $$('[data-icon]').forEach(el => el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon)))
 
 const hero = $('.hero')
-const heroTitle = $('.hero h1')
+const [heroTitle, heroAccent] = $$('.hero h1 span')
 const heroFilm = $('#hero-film')
 const exploreTitle = $('#explore span')
 const slides = [
-  {title:heroTitle.textContent, action:exploreTitle.textContent},
-  {title:'Limpeza E Proteção', action:'Ver Catálogo'},
-  {title:'Proteção Da Pintura', action:'Ver Produtos', category:'Proteção e brilho'}
+  {title:heroTitle.textContent, accent:heroAccent.textContent, action:exploreTitle.textContent},
+  {title:'Limpeza A Fundo', accent:'Com Mais Brilho', action:'Ver Catálogo'},
+  {title:'Proteção Da Pintura', accent:'Brilho Que Dura', action:'Ver Produtos', category:'Proteção e brilho'}
 ]
 const filmIndex = 1
 const media = $$('.slides .slide')
@@ -130,11 +130,12 @@ function changeSlide(i) {
     media[filmIndex].classList.remove('has-played')
     if(heroFilm.currentTime) heroFilm.currentTime=0
   }
-  const {title, action} = slides[current]
+  const {title, accent, action} = slides[current]
   hero.classList.toggle('showing-film',current===filmIndex)
   media.forEach((el,n) => el.classList.toggle('shown', n===current))
   $$('[data-slide]').forEach((b,n) => b.setAttribute('aria-pressed', n===current))
   heroTitle.textContent = title
+  heroAccent.textContent = accent
   exploreTitle.textContent = action
   if(previous!==current){
     $('#message').classList.remove('reveal')
