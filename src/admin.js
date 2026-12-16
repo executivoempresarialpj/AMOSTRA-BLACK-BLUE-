@@ -179,7 +179,11 @@ async function saveProduct(formData) {
   const previousPhoto = editing?.photo_path
   let uploaded
   if (file.size) {
-    const photo = await preparePhoto(file)
+    const photo = await preparePhoto(file, message => status(productForm.querySelector(".dialog-status"), message))
+    releasePreview()
+    previewUrl = URL.createObjectURL(photo)
+    element("photo-preview").src = previewUrl
+    element("photo-preview-frame").hidden = false
     const path = sku + '/' + crypto.randomUUID() + '.' + photoExtensions[photo.type]
     const { error } = await backend.storage.from(photoBucket).upload(path, photo, { contentType: photo.type })
     if (error) throw new Error('Não foi possível enviar a foto. Tente novamente.')
