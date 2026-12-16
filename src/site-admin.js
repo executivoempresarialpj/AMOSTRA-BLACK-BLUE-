@@ -1,3 +1,4 @@
+import { webp } from './webp.js'
 let backend
 const table = 'black_blue_site_settings'
 const bucket = 'black-blue-site-media'
@@ -59,16 +60,66 @@ async function optimizeImage(file,slot) {
   let bitmap
   try { bitmap = await createImageBitmap(file) } catch { throw new Error('Imagem inválida. Use JPG, PNG ou WebP.') }
   try {
-    const max = slot.startsWith('category_') ? 900 : slot === 'logo' ? 900 : 2048
-    const scale = Math.min(1,max / Math.max(bitmap.width,bitmap.height))
+    const [w,h] = ({
+      heroDesktop:[1920,1080], heroMobile:[1080,1920], heroSecondary:[1920,1080],
+      logo:[800,800], aboutImage:[1440,1080]
+    })[slot] || [960,720]
     const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1,Math.round(bitmap.width*scale))
-    canvas.height = Math.max(1,Math.round(bitmap.height*scale))
-    canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height)
-    const result = await new Promise(resolve => canvas.toBlob(resolve,'image/webp',.84))
-    if (!result || result.size > 5.6*1024*1024) throw new Error('Não foi possível otimizar a imagem.')
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d')
+    ctx.imageSmoothingQuality = 'high'
+    const fit = Math.min(w/bitmap.width,h/bitmap.height)
+    const fill = Math.max(w/bitmap.width,h/bitmap.height)
+    function draw(scale) {
+      const width=bitmap.width*scale, height=bitmap.height*scale
+      ctx.drawImage(bitmap,(w-width)/2,(h-height)/2,width,height)
+    }
+    if (slot === 'logo') {
+      draw(fit*.7) // keep rectangular marks within the circular frame
+    } else if (fill/fit < 1.04) {
+      draw(fill)
+    } else {
+      // Extend the background without stretching or cropping the original.
+      ctx.fillStyle='#0b1425'
+      ctx.fillRect(0,0,w,h)
+      ctx.save()
+      ctx.globalAlpha=.48
+      if ('filter' in ctx) {
+        ctx.filter='blur(36px)'
+        draw(fill*1.18)
+      } else {
+        const small=document.createElement('canvas')
+        small.width=12; small.height=12
+        small.getContext('2d').drawImage(bitmap,0,0,12,12)
+        ctx.drawImage(small,0,0,w,h)
+      }
+      ctx.restore()
+      draw(fit)
+    }
+    const result = await webp(canvas,.84)
+    if (!result || result.type !== "image/webp" || result.size > 5.6*1024*1024) throw new Error('Não foi possível otimizar a imagem.')
     return result
   } finally { bitmap.close() }
+}
+const cache = new WeakMap()
+function adjusted(file,slot) {
+  if (!imageSlots.has(slot)) return Promise.resolve(file)
+  if (!cache.has(file)) cache.set(file,new Map())
+  const versions=cache.get(file)
+  if (!versions.has(slot)) versions.set(slot,optimizeImage(file,slot))
+  return versions.get(slot)
+}
+function pendingMedia() {
+  const entries = new Map()
+  for (const input of form.querySelectorAll('[data-media]')) {
+    if (input.files.length) entries.set(input.dataset.media,input.files[0])
+  }
+  for (const [source,target] of [['heroDesktop','heroMobile'],['heroMobile','heroDesktop']]) {
+    if (entries.has(source) && !entries.has(target) && (!content.media[target] || content.media[target].endsWith('-auto.webp')) &&
+        !form.querySelector('[data-clear="'+target+'"]').checked) entries.set(target,entries.get(source))
+  }
+  return entries
 }
 async function upload(slot,file) {
   const isImage = imageSlots.has(slot)
@@ -78,8 +129,9 @@ async function upload(slot,file) {
   if (isImage && !['image/png','image/jpeg','image/webp'].includes(file.type)) {
     throw new Error('A imagem deve ser JPG, PNG ou WebP.')
   }
-  const upload = isImage ? await optimizeImage(file,slot) : file
-  const path = 'site/' + slot + '/' + crypto.randomUUID() + (isImage ? '.webp' : '.mp4')
+  const upload = await adjusted(file,slot)
+  const generated = isImage && !form.querySelector('[data-media="'+slot+'"]').files.length
+  const path = 'site/' + slot + '/' + crypto.randomUUID() + (isImage ? (generated ? '-auto.webp' : '.webp') : '.mp4')
   const { error } = await backend.storage.from(bucket).upload(path,upload,{ contentType:isImage ? 'image/webp':'video/mp4',cacheControl:'3600',upsert:false })
   if (error) throw new Error('Falha no envio de ' + slot + ': ' + error.message)
   return path
@@ -104,17 +156,19 @@ async function save(event) {
   const uploaded = []
   try {
     const next = collect()
-    const entries = [...form.querySelectorAll('[data-media]')].filter(field=>field.files.length)
+    const entries = [...pendingMedia()]
     for (let i=0;i<entries.length;i++) {
-      const field = entries[i]
+      const [slot,file] = entries[i]
       status('Enviando arquivo ' + (i+1) + ' de ' + entries.length + '…',false,submitMessage)
-      const path = await upload(field.dataset.media,field.files[0])
+      const path = await upload(slot,file)
       uploaded.push(path)
-      next.media[field.dataset.media] = path
+      next.media[slot] = path
     }
     status('Publicando no catálogo…',false,submitMessage)
     const { error } = await backend.from(table).update({content:next,updated_at:new Date().toISOString()}).eq('id',1).select('id').single()
     if (error) throw new Error('Não foi possível salvar: ' + error.message)
+    for (const url of localUrls.values()) URL.revokeObjectURL(url)
+    localUrls.clear()
     content = next
     for (const field of form.querySelectorAll('[data-media]')) field.value = ''
     for (const field of form.querySelectorAll('[data-clear]')) field.checked = false
@@ -125,18 +179,39 @@ async function save(event) {
     status(err.message || 'Falha ao publicar.',true,submitMessage)
   } finally { $('save').disabled = false }
 }
-{
-  form.addEventListener('submit',save)
-  for (const input of form.querySelectorAll('[data-media]')) {
-    input.addEventListener('change',()=>{
-      const file=input.files[0]
-      if (!file) return
-      const url=URL.createObjectURL(file)
-      preview(input.dataset.media,url)
-      const target=document.querySelector('[data-preview="' + input.dataset.media + '"]')
-      const item=target.querySelector('img,video')
-      item?.addEventListener('load',()=>URL.revokeObjectURL(url),{once:true})
-      item?.addEventListener('loadeddata',()=>URL.revokeObjectURL(url),{once:true})
-    })
+form.addEventListener('submit',save)
+const localUrls = new Map()
+async function showSelection(slot) {
+  const file = pendingMedia().get(slot)
+  const target = form.querySelector('[data-preview="'+slot+'"]')
+  if (localUrls.has(slot)) {
+    URL.revokeObjectURL(localUrls.get(slot))
+    localUrls.delete(slot)
+  }
+  if (!file) {
+    preview(slot,form.querySelector('[data-clear="'+slot+'"]').checked ? '' : content.media[slot])
+    return
+  }
+  target.textContent = 'Ajustando prévia…'
+  try {
+    const blob = await adjusted(file,slot)
+    if (pendingMedia().get(slot) !== file) return
+    const url=URL.createObjectURL(blob)
+    localUrls.set(slot,url)
+    preview(slot,url)
+  } catch (error) {
+    if (pendingMedia().get(slot) === file) target.textContent=error.message
   }
 }
+form.addEventListener('change', event => {
+  const {media,clear}=event.target.dataset
+  const slot=media || clear
+  if (!slot) return
+  if (clear && event.target.checked) form.querySelector('[data-media="'+slot+'"]').value=''
+  if (media && event.target.files.length) form.querySelector('[data-clear="'+slot+'"]').checked=false
+  if (slot==='heroDesktop' || slot==='heroMobile') {
+    void showSelection('heroDesktop')
+    void showSelection('heroMobile')
+  } else void showSelection(slot)
+})
+

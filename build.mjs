@@ -16,6 +16,8 @@ await Promise.all([
     outdir: 'dist',
     define
   }),
+  ...['webp_enc.wasm','webp_enc_simd.wasm'].map(file =>
+    copyFile('node_modules/@jsquash/webp/codec/enc/' + file,'dist/admin/' + file)),
   copyFile('index.html', 'dist/index.html'),
   cp('src/loja', 'dist/loja', {recursive:true}),
   ...['index.html', 'painel.css', 'modelo.csv', 'site.html', 'site.css'].map(file => copyFile('admin/' + file, 'dist/admin/' + file))
@@ -63,3 +65,4 @@ if (!process.env.BLACK_BLUE_SUPABASE_URL) {
   }
   await writeFile('dist/amostra.js', 'export default ' + JSON.stringify(rows))
 }
+

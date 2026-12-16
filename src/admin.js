@@ -135,6 +135,39 @@ function updatePhotoFraming() {
     : 'center'
 }
 
+let selectedFile, processedPhoto
+const photoStatus = element('photo-status')
+async function processSelection() {
+  const fields = productForm.elements
+  const file = selectedFile = fields.photo.files[0]
+  processedPhoto = null
+  const button = productForm.querySelector('button.primary')
+  button.disabled = !!file
+  status(photoStatus)
+  updatePhotoPreview()
+  if (!file) return
+  fields.photo_fit.value = 'contain'
+  fields.remove_photo.checked = false
+  updatePhotoFraming()
+  try {
+    const result = await preparePhoto(file, msg => {
+      if (file === selectedFile) status(photoStatus, msg)
+    })
+    if (file !== selectedFile) return
+    processedPhoto = result
+    updatePhotoPreview()
+    status(photoStatus, 'Fundo removido. Confira o recorte antes de salvar.')
+  } catch (err) {
+    if (file !== selectedFile) return
+    fields.photo.value = ''
+    selectedFile = null
+    updatePhotoPreview()
+    status(photoStatus, err.message + ' A foto anterior foi mantida.', true)
+  } finally {
+    if (selectedFile === file || !selectedFile) button.disabled = false
+  }
+}
+
 function updatePhotoPreview() {
   releasePreview()
   const fields = productForm.elements
@@ -146,7 +179,7 @@ function updatePhotoPreview() {
   let source = ''
 
   if (file) {
-    previewUrl = URL.createObjectURL(file)
+    previewUrl = URL.createObjectURL(processedPhoto || file)
     source = previewUrl
   } else if (useStoredPhoto) {
     source = productPhoto(backend, editing)
@@ -162,6 +195,9 @@ function updatePhotoPreview() {
 function openEditor(product = null) {
   editing = product
   productForm.reset()
+  selectedFile = processedPhoto = null
+  status(photoStatus)
+  productForm.querySelector('button.primary').disabled = false
   status(productForm.querySelector('.dialog-status'))
   element('editor-title').textContent = product ? 'Editar produto' : 'Novo produto'
   const fields = productForm.elements
@@ -198,11 +234,8 @@ async function saveProduct(formData) {
   const previousPhoto = editing?.photo_path
   let uploaded
   if (file.size) {
-    const photo = await preparePhoto(file, message => status(productForm.querySelector(".dialog-status"), message))
-    releasePreview()
-    previewUrl = URL.createObjectURL(photo)
-    element("photo-preview").src = previewUrl
-    element("photo-preview-frame").hidden = false
+    const photo = processedPhoto
+    if (!photo || selectedFile !== productForm.elements.photo.files[0]) throw new Error('Aguarde a remoção do fundo.')
     const path = sku + '/' + crypto.randomUUID() + '.' + photoExtensions[photo.type]
     const { error } = await backend.storage.from(photoBucket).upload(path, photo, { contentType: photo.type })
     if (error) throw new Error('Não foi possível enviar a foto. Tente novamente.')
@@ -256,7 +289,8 @@ if (!backend) {
   element('search').addEventListener('input', render)
   element('visibility').addEventListener('change', render)
   for (const close of document.querySelectorAll('[data-close]')) close.addEventListener('click', () => close.closest('dialog').close())
-  for (const field of ['photo', 'photo_url', 'remove_photo']) {
+  productForm.elements.photo.addEventListener('change', processSelection)
+  for (const field of ['photo_url', 'remove_photo']) {
     productForm.elements.namedItem(field).addEventListener('change', updatePhotoPreview)
   }
   for (const field of ['photo_fit', 'photo_position_x', 'photo_position_y']) {
@@ -265,7 +299,7 @@ if (!backend) {
   element('photo-preview').addEventListener('error', () => {
     element('photo-preview-frame').hidden = true
   })
-  editor.addEventListener('close', releasePreview)
+  editor.addEventListener('close', () => { selectedFile = processedPhoto = null; releasePreview() })
   productForm.addEventListener('submit', event => {
     event.preventDefault()
     void submit(productForm, saveProduct)
@@ -284,3 +318,4 @@ if (!backend) {
     })
   })
 }
+

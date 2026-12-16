@@ -19,12 +19,18 @@ function apply(settings) {
     if (/^#[0-9a-f]{6}$/i.test(color[name] || '')) document.documentElement.style.setProperty('--' + name, color[name])
   }
   if (photos.logo) $('.top .brand img').src = photos.logo
-  if (photos.heroSecondary) $('.slide-photo img').src = photos.heroSecondary
+  function setCover(img,url) {
+    img.src=url
+    img.style.objectFit='contain'
+    img.style.objectPosition='center'
+    img.parentElement.style.background='radial-gradient(ellipse at center, #142746, #050a14 80%)'
+  }
+  if (photos.heroSecondary) setCover($('.slide-photo img'),photos.heroSecondary)
   if (photos.aboutImage) $('.story-image').src = photos.aboutImage
   const responsiveCover = () => {
     const small = matchMedia('(max-width:700px)').matches
     const hero = $('.slide.rear img')
-    if (hero) hero.src = (small ? photos.heroMobile || photos.heroDesktop : photos.heroDesktop || photos.heroMobile) || (small ? './loja/911-mobile.webp' : './loja/911-desktop.webp')
+    if (hero) setCover(hero,small ? photos.heroMobile || photos.heroDesktop : photos.heroDesktop || photos.heroMobile)
   }
   if (photos.heroDesktop || photos.heroMobile) {
     responsiveCover()

@@ -80,7 +80,7 @@
         </section>
         <section class="panel site-section">
           <h2>Imagens e vídeos</h2>
-          <p>Selecione um arquivo para substituir. Imagens são otimizadas antes do envio. Vídeos devem ser MP4 com até 45 MB.</p>
+          <p>Selecione um arquivo para substituir. As fotos mantêm o fundo e se ajustam ao formato de cada espaço. Se enviar só uma capa, o painel cria a outra versão quando não houver uma personalizada. Vídeos devem ser MP4 com até 45 MB.</p>
           <div class="media-grid">
             <label class="media-slot">Logotipo<input data-media="logo" type="file" accept="image/png,image/jpeg,image/webp"><span data-preview="logo"></span><span class="clear"><input type="checkbox" data-clear="logo"> Remover mídia personalizada</span></label>
             <label class="media-slot">Capa — computador<input data-media="heroDesktop" type="file" accept="image/png,image/jpeg,image/webp"><span data-preview="heroDesktop"></span><span class="clear"><input type="checkbox" data-clear="heroDesktop"> Restaurar original</span></label>
@@ -120,11 +120,13 @@
         <label class="wide">Descrição<textarea name="description" maxlength="3000" rows="3"></textarea></label>
         <label class="wide">Modo de uso<textarea name="usage" maxlength="3000" rows="2"></textarea></label>
         <label class="wide">Foto do produto<input name="photo" type="file" accept="image/*"></label>
+        <p class="wide">O fundo é removido automaticamente em fotos enviadas. Na primeira vez, prefira Wi-Fi para baixar a IA.</p>
+        <p class="wide" role="status" id="photo-status" hidden></p>
         <figure id="photo-preview-frame" class="photo-preview wide" hidden>
           <img id="photo-preview" alt="Foto do produto">
           <figcaption>Prévia da vitrine</figcaption>
         </figure>
-        <label class="wide">Ou link da foto<input name="photo_url" type="url" maxlength="2048" placeholder="https://"></label>
+        <label class="wide">Ou link da foto (sem recorte automático)<input name="photo_url" type="url" maxlength="2048" placeholder="https://"></label>
         <label class="wide">Enquadramento na vitrine
           <select name="photo_fit">
             <option value="contain">Mostrar foto inteira</option>
@@ -156,3 +158,4 @@
   </dialog>
 </body>
 </html>
+
