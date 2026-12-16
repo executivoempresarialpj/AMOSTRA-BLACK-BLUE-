@@ -53,3 +53,13 @@ test('misturar acessórios só quando autorizado',()=>{
  const mixed=run('kit Vonixx de 50 com acessórios de outras marcas')
  assert.ok(mixed.state.allowAccessoryBrands);assert.ok(mixed.rows.some(x=>x.p.category==='Acessórios'))
 })
+
+test('kit de lavagem usa orçamento e etapas distintas, sem passar do teto',()=>{
+ const {state,rows}=run('kit lavagem de 80')
+ assert.equal(state.budget,80)
+ assert.ok(rows.length>=3)
+ assert.ok(rows.some(r=>r.p.category==='Lavagem'))
+ const cost=rows.reduce((a,r)=>a+Math.round(r.p.price*90)*r.qty,0)
+ assert.ok(cost<=8000)
+ assert.ok(cost>=5000)
+})

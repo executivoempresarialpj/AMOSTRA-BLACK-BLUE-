@@ -181,7 +181,11 @@ export function parseRequest(text,prev={},products=[]){
    const relevant=tokens.filter(t=>!['monta','montar','monte','combo','conjunto','pacote','cesta','todos','todas'].includes(t))
    if(relevant.length&&!products.some(p=>relevant.some(t=>has(fold(p.name),t)||has(fold(p.category),t))))state.unknownBrand=relevant[0]
  }
- if(state.mode==='kit')state.qty=1
+ if(state.mode==='kit'){
+   state.qty=1
+   const chosen=products.find(p=>state.names.includes(family(p)))
+   state.namedGoal=chosen?goals.find(g=>g.category.some(c=>fold(c)===fold(chosen.category)))?.id||'':''
+ }
  state.unknown=!!state.unknownBrand||!(state.goal||state.terms.length||state.names.length||state.brands.length||state.mode==='kit')
  return state
 }
@@ -244,37 +248,166 @@ function rank(items,state,id,opts={}){
  }
  return list.sort((a,b)=>state.cheap?a.cost-b.cost||b.score-a.score:b.score-a.score||a.cost-b.cost)
 }
-const role=(id,reason,test,focus='')=>({id,reason,test,focus})
-const accessory=(reason,terms)=>role('',reason,x=>any(x.n,terms))
-const shampoo=role('lavagem','1. Lavar a pintura',x=>!any(x.n,['luva','bloco','clay bar','moto v'])&&!risky.test(x.t))
-const wax=role('brilho','2. Proteger a pintura',x=>!any(x.n,['verniz de motor','v light','v paint'])&&any(x.t,['cera','pintura','selante']))
-const tireclean=role('pneus','Limpar pneus',x=>any(x.t,['delet','limpador para pneus','limpador de pneus']))
-const tirefinish=role('pneus','Finalizar pneus',x=>any(x.t,['pretinho','preteador','revitalizador','finalizador'])&&!has(x.n,'delet'))
-const cloth=accessory('Pano de microfibra para acabamento',['flanela de microfibra'])
-const sponge=accessory('Acessório de aplicação',['aplicador de espuma','aplicador de microfibra'])
-const glass=role('vidros','Limpar vidros',x=>any(x.t,['limpador','limpa vidro'])&&!any(x.t,['anti fog','chuva acida','polidor','restaurador']))
-const inner=role('interior','Higienizar interior',x=>any(x.t,['multilimpador','limpador','estofados'])&&!has(x.n,'ar condicionado'))
-const leatherClean=role('couro','Limpar couro',x=>any(x.t,['limpador','higicouro']))
-const leatherHydrate=role('couro','Hidratar couro',x=>any(x.t,['hidratante','hidratacao','hidracouro']))
+const role=(id,reason,test,focus='',priority=2)=>({id,reason,test,focus,priority})
+const accessory=(reason,terms,priority=2)=>role('',reason,x=>any(x.n,terms),'',priority)
+// Each step has a specific purpose. Products of the same formulation are variants, not extra steps.
+const shampoo=role('lavagem','Shampoo para lavar a pintura',x=>!any(x.n,['luva','bloco','clay bar','moto v','v eco','carnauba plus'])&&!risky.test(x.t)&&any(x.d,['shampoo','lava autos','lavagem']),'',6)
+const wax=role('brilho','Cera ou proteção da pintura',x=>!any(x.n,['verniz de motor','v light','v paint','gladius','makker','black edition'])&&any(x.d,['cera','selante','pintura'])&&!has(x.d,'pinturas vitrificadas'),'',4)
+const tireclean=role('pneus','Limpeza dos pneus',x=>any(x.t,['delet','limpador para pneus','limpador de pneus']),'',5)
+const tirefinish=role('pneus','Pretinho para finalizar pneus',x=>any(x.d,['pretinho','preteador','revitalizador','finalizador','gel maquiador','selante sintetico para pneus','restaurador pigmentado para pneus','gel para realcar'])&&any(x.t,['pneu','pneus','lateral dos pneus'])&&!any(x.n,['delet','ecoblack','verniz de motor','sinergy wheel']),'',3)
+const cloth=accessory('Flanela para secar e dar acabamento',['flanela de microfibra','toalha magica'],4)
+const mitt=accessory('Luva ou esponja para aplicar shampoo',['luva de microfibra','luva azul de microfibra','bloco de espuma'],5)
+const sponge=accessory('Aplicador de cera ou revitalizador',['aplicador de espuma','aplicador de microfibra'],2)
+const tireapp=accessory('Aplicador para lateral dos pneus',['aplicador de pretinho','aplicador roxo para pneus'],2)
+const brush=accessory('Pincel para limpar cantos e frestas',['pincel de cerdas macias','kit de escovas manuais'],3)
+const tirebrush=accessory('Escova para limpar pneus',['escova para limpeza de pneus','escova para caixa de roda'],3)
+const glass=role('vidros','Limpeza dos vidros',x=>any(x.d,['limpador','limpa vidro'])&&!any(x.t,['anti fog','chuva acida','polidor','restaurador','reservatorio','palhetas']),'',3)
+const glasscloth=accessory('Flanela exclusiva para vidros',['flanela para vidros'],3)
+const inner=role('interior','Higienização de bancos e interior',x=>any(x.d,['multilimpador','limpador','estofados'])&&!any(x.n,['ar condicionado','flexus']),'',5)
+const interiorPlastic=role('plasticos','Acabamento de plásticos internos',x=>any(x.d,['plasticos internos','paineis','laterais de portas'])&&!any(x.d,['vitrificador','coating']),'',3)
+const aroma=role('aroma','Aromatizante para finalizar o interior',null,'',1)
+const leatherClean=role('couro','Limpeza do couro',x=>any(x.t,['limpador','higicouro']),'',5)
+const leatherHydrate=role('couro','Hidratação do couro',x=>any(x.t,['hidratante','hidratacao','hidracouro']),'',5)
+const antiFog=role('vidros','Antiembaçante para a face interna',x=>any(x.t,['anti fog','antiembacante','embacamento']),'',2)
+const glassProtection=role('vidros','Proteção hidrorrepelente dos vidros',x=>any(x.d,['selante hidrorrepelente para vidros']),'',2)
+const motorcycleWash=role('lavagem','Shampoo específico para moto',x=>has(x.n,'moto v'),' ',6)
+const washExterior=[shampoo,mitt,cloth,wax,tirefinish,glass,tireclean,tirebrush,glasscloth]
+const fullCare=[shampoo,mitt,cloth,wax,inner,tirefinish,glass,tireclean,interiorPlastic,brush,aroma]
 function kitRoles(state){
  const ids=state.goals?.length?state.goals:state.goal?[state.goal]:[]
- if(!ids.length){if(state.names?.length)return [role('','Produto solicitado',x=>state.names.includes(x.n)&&(!state.volume||x.v===state.volume)),cloth];if(state.vehicle==='Moto')return [role('lavagem','Lavar a moto',x=>has(x.n,'moto v')),cloth];return [shampoo,cloth,wax,inner,tireclean,tirefinish,glass]}
+ const named=state.names?.length?role('','Produto solicitado',x=>state.names.includes(x.n)&&(!state.volume||x.v===state.volume),'',8):null
+ if(!ids.length){
+   if(named){
+     const productGoal=state.namedGoal
+     if(productGoal==='lavagem')return [named,mitt,cloth,wax,tirefinish,glass]
+     if(productGoal==='brilho')return [named,cloth,sponge,shampoo]
+     if(productGoal==='pneus')return [named,tirebrush,tireapp,cloth]
+     if(productGoal==='interior')return [named,cloth,brush,interiorPlastic,aroma]
+     return [named,cloth]
+   }
+   if(state.vehicle==='Moto')return [motorcycleWash,mitt,cloth,brush]
+   return fullCare
+ }
  const roles=[]
  for(const id of ids){
-  if(id==='lavagem')roles.push(state.vehicle==='Moto'?role('lavagem','Lavar a moto',x=>has(x.n,'moto v')):state.focus?role('lavagem','Lavar o veículo',null,state.focus):shampoo,cloth)
-  else if(id==='pneus'&&state.vehicle==='Moto')roles.push(tireclean,accessory('Escova de limpeza',['escova para limpeza de pneus']))
-  else if(id==='pneus')roles.push(tireclean,tirefinish,accessory('Aplicador para pneus',['aplicador de pretinho','aplicador roxo para pneus']))
-  else if(id==='brilho')roles.push(state.focus?role(id,'Proteção específica',null,state.focus):wax,sponge)
-  else if(id==='couro')roles.push(leatherClean,leatherHydrate,cloth)
-  else if(id==='interior')roles.push(state.focus?role(id,'Limpeza interna específica',null,state.focus):inner,cloth)
-  else if(id==='vidros')roles.push(state.focus?role(id,'Cuidado específico de vidros',null,state.focus):glass,accessory('Pano para vidros',['flanela para vidros','flanela de microfibra']))
-  else if(id==='plasticos')roles.push(role(id,'Revitalizar plásticos',null,state.focus),sponge)
-  else if(id==='acessorios')roles.push(cloth,sponge,accessory('Escova ou pincel para detalhes',['escova','pincel']),accessory('Pulverizador',['pulverizador']))
-  else if(id==='aroma')roles.push(role(id,'Aromatizar',null))
-  else if(!mechanical.has(id))roles.push(role(id,map.get(id)?.hint||'Produto',null,state.focus))
+  if(id==='lavagem'){
+    if(state.vehicle==='Moto')roles.push(motorcycleWash,mitt,cloth,brush)
+    else if(state.focus==='lavagem seca')roles.push(role('lavagem','Lavagem ecológica ou a seco',null,state.focus,6),cloth,glass)
+    else if(state.focus)roles.push(role('lavagem','Lavagem específica do veículo',null,state.focus,6),mitt,cloth,wax,tirefinish,glass)
+    else roles.push(...washExterior)
+  }
+  else if(id==='pneus'&&state.vehicle==='Moto')roles.push(tireclean,tirebrush)
+  else if(id==='pneus')roles.push(tireclean,tirefinish,tirebrush,tireapp)
+  else if(id==='brilho')roles.push(state.focus?role(id,'Proteção específica da pintura',null,state.focus,6):wax,sponge,cloth,shampoo,mitt)
+  else if(id==='couro')roles.push(leatherClean,leatherHydrate,cloth,sponge)
+  else if(id==='interior')roles.push(state.focus?role(id,'Limpeza interna específica',null,state.focus,6):inner,cloth,brush,interiorPlastic,glass,aroma)
+  else if(id==='vidros')roles.push(state.focus?role(id,'Cuidado específico de vidros',null,state.focus,6):glass,glasscloth,glassProtection,antiFog)
+  else if(id==='plasticos')roles.push(role(id,'Revitalizar plásticos',null,state.focus,6),sponge,cloth,inner)
+  else if(id==='acessorios')roles.push(mitt,cloth,sponge,brush,tirebrush,accessory('Pulverizador',['pulverizador']))
+  else if(id==='aroma')roles.push(aroma,inner,cloth)
+  else if(id==='polimento')roles.push(role(id,'Produto de polimento',null,state.focus,6),cloth,accessory('Boina para polimento',['boina']))
+  else if(!mechanical.has(id))roles.push(role(id,map.get(id)?.hint||'Produto',null,state.focus,6))
  }
- if(state.names?.length)roles.unshift(role('','Produto solicitado',x=>state.names.includes(x.n)&&(!state.volume||x.v===state.volume)))
+ if(named)roles.unshift(named)
  return [...new Map(roles.map(r=>[r.reason,r])).values()]
+}
+function kitCandidates(items,state,r){
+ const brandOkay=x=>!state.brands?.length||state.brands.some(b=>has(x.n,b))||(state.allowAccessoryBrands&&r.reason!=='Produto solicitado'&&any(x.c,['acessorios','lavagem','vidros'])&&r.id==='')
+ let candidates
+ if(!r.id)candidates=items.filter(x=>r.test(x)&&!state.exclude?.some(t=>has(x.t,t))&&brandOkay(x)).map(x=>({...x,score:25,reason:r.reason}))
+ else candidates=rank(items.filter(x=>!state.volume||state.names?.length||x.v===state.volume),{...state,brands:state.brands||[],names:[],volume:null,cheap:false},r.id,{kit:true,focus:r.focus.trim(),role:r.test,safe:!r.focus.trim(),reason:r.reason})
+ return candidates.map(x=>({...x,priority:r.priority,role:r.reason})).sort((a,b)=>b.score-a.score||a.cost-b.cost)
+}
+const familyConflict=(rows,x)=>rows.some(r=>r.p.id===x.p.id||r.n===x.n||
+  (r.reason===wax.reason&&has(x.n,'lava autos com cera'))||
+  (x.reason===wax.reason&&has(r.n,'lava autos com cera')))
+function meaningful(plan,state){
+ const reasons=plan.rows.map(x=>x.reason)
+ if(state.goal==='acessorios')return true
+ if(reasons.includes(glasscloth.reason)&&!reasons.includes(glass.reason)&&state.goal!=='vidros')return false
+ if(reasons.includes(tireapp.reason)&&!reasons.includes(tirefinish.reason))return false
+ if(reasons.includes(sponge.reason)&&!reasons.includes(wax.reason)&&!reasons.includes(leatherHydrate.reason)&&!reasons.some(r=>/prote[cç][aã]o|revitalizar/.test(r.toLowerCase())))return false
+ return true
+}
+function kitItems(products,state,cents){
+ return products.filter(p=>Number.isFinite(p.price)&&p.price>0).map(p=>({...index(p),cost:cents(p)})).filter(x=>Number.isFinite(x.cost)&&x.cost>0&&x.cost<= (state.budget==null?Infinity:Math.round(state.budget*100)))
+}
+function kitResult(x){return {p:x.p,reason:x.reason,qty:1}}
+function selectKit(products,state,cents){
+ const cap=state.budget==null?Infinity:Math.round(state.budget*100),min=state.minBudget==null?0:Math.round(state.minBudget*100)
+ const items=kitItems(products,state,cents),roles=kitRoles(state)
+ const choices=roles.map(r=>kitCandidates(items,state,r))
+ const required=roles[0]?.reason
+ let plans=[{rows:[],total:0,score:0,priority:0}]
+ // Preserve a range of exact cost points instead of discarding pricier candidates early.
+ // One best plan per 1%-of-budget bucket / step count / leading-role presence.
+ const bucketSize=Number.isFinite(cap)?Math.max(1,Math.ceil(cap/160)):100
+ for(const options of choices){
+   const buckets=new Map()
+   const keep=p=>{
+     const hasPrimary=p.rows.some(r=>r.reason===required)?1:0
+     const k=p.rows.length+':'+hasPrimary+':'+Math.floor(p.total/bucketSize)
+     const old=buckets.get(k)
+     if(!old||p.priority>old.priority||p.priority===old.priority&&(state.cheap?p.total<old.total:p.total>old.total)||p.priority===old.priority&&p.total===old.total&&p.score>old.score)buckets.set(k,p)
+   }
+   for(const plan of plans){
+      keep(plan)
+      for(const x of options){
+        if((state.kitCount&&plan.rows.length>=state.kitCount)||plan.total+x.cost>cap||familyConflict(plan.rows,x))continue
+        keep({rows:[...plan.rows,x],total:plan.total+x.cost,score:plan.score+x.score,priority:plan.priority+x.priority})
+      }
+   }
+   plans=[...buckets.values()]
+ }
+ let valid=plans.filter(p=>meaningful(p,state)&&p.total>=min&&p.rows.length&&p.rows.some(x=>x.reason===required||state.goal==='acessorios'||!['acessorios', 'vidros'].includes(x.c)&&!/pano|aplicador|escova|flanela|luva/i.test(x.reason)))
+ if(state.names?.length)valid=valid.filter(p=>p.rows.some(x=>x.reason==='Produto solicitado'))
+ if(valid.some(p=>p.rows.some(x=>x.reason===required)))valid=valid.filter(p=>p.rows.some(x=>x.reason===required))
+ // Real kits use multiple distinct steps when the budget permits.
+ if((state.kitCount||2)>1&&valid.some(p=>p.rows.length>=2))valid=valid.filter(p=>p.rows.length>=2)
+ if(state.kitCount&&valid.some(p=>p.rows.length===state.kitCount))valid=valid.filter(p=>p.rows.length===state.kitCount)
+ const richest=Math.max(0,...valid.map(p=>p.rows.length))
+ if(state.cheap||!Number.isFinite(cap)){
+   // Economic option: focus on the core stages, no artificial spend.
+   if(state.cheap&&!state.kitCount){const core=valid.filter(p=>p.rows.length<=3);if(core.length)valid=core}
+   valid.sort((a,b)=>b.rows.length-a.rows.length||b.priority-a.priority||a.total-b.total||b.score-a.score)
+ }else{
+   const near=valid.filter(p=>p.rows.length>=Math.max(2,richest-1))
+   if(near.length)valid=near
+   const tolerance=Math.max(1,Math.round(cap*.0025))
+   const maxTotal=Math.max(0,...valid.map(p=>p.total))
+   // Use the closest feasible total; when almost tied, prefer coverage and useful stages.
+   valid.sort((a,b)=>{
+      const at=a.total>=maxTotal-tolerance,bt=b.total>=maxTotal-tolerance
+      if(at!==bt)return Number(bt)-Number(at)
+      return at?b.rows.length-a.rows.length||b.priority-a.priority||b.total-a.total||b.score-a.score:b.total-a.total||b.priority-a.priority
+   })
+ }
+ const primary=valid[0]
+ let best=primary
+ if(primary&&state.kitVariant){
+   const first=new Set(primary.rows.map(x=>x.p.id))
+   const alternate=valid.filter(p=>p.rows.length>=Math.max(1,primary.rows.length-1)&&(!Number.isFinite(cap)||p.total>=primary.total-Math.max(100,Math.round(cap*.06)))&&p.rows.filter(x=>!first.has(x.p.id)).length>=Math.min(2,primary.rows.length))
+   if(alternate.length)best=alternate[(state.kitVariant-1)%alternate.length]
+ }
+ if(best)return best.rows.map(kitResult)
+ if(!state.goal&&state.brands?.length&&!state.names?.length){
+    return items.filter(x=>state.brands.some(b=>has(x.n,b))&&(!state.volume||x.v===state.volume)&&!state.exclude?.some(t=>has(x.t,t))&&x.cost>=min&&!risky.test(x.t)&&!mechanical.has(goals.find(g=>g.category.some(c=>fold(c)===x.c))?.id)).sort((a,b)=>state.cheap?a.cost-b.cost:b.cost-a.cost).slice(0,1).map(x=>({p:x.p,reason:'Produto da marca solicitada · kit não disponível',qty:1}))
+ }
+ return []
+}
+export function kitAlternatives(products,state,cents,rows){
+ if(state.mode!=='kit')return {}
+ const items=kitItems(products,state,cents),roles=kitRoles(state),cap=state.budget==null?Infinity:Math.round(state.budget*100)
+ const total=rows.reduce((a,x)=>a+cents(x.p)*x.qty,0),out={}
+ for(const row of rows){
+    const r=roles.find(r=>r.reason===row.reason)
+    if(!r)continue
+    const others=rows.filter(x=>x.p.id!==row.p.id).map(x=>({...index(x.p),reason:x.reason}))
+    const alt=kitCandidates(items,state,r).filter(x=>x.p.id!==row.p.id&&!familyConflict(others,x)&&total-cents(row.p)+x.cost<=cap&&meaningful({rows:[...others,x]},state))
+    alt.sort((a,b)=>state.cheap?a.cost-b.cost:b.cost-a.cost||b.score-a.score)
+    if(alt.length)out[row.p.id]=alt.slice(0,4).map(kitResult)
+ }
+ return out
 }
 export function recommend(products,state,cents){
  if(state.unknownBrand)return []
@@ -283,37 +416,7 @@ export function recommend(products,state,cents){
  const min=state.minBudget==null?0:Math.round(state.minBudget*100)
  const qty=state.mode==='kit'?1:state.qty||1
  const items=products.filter(p=>Number.isFinite(p.price)&&p.price>0).map(p=>({...index(p),cost:price(p)})).filter(x=>Number.isFinite(x.cost)&&x.cost>0&&x.cost*qty<=cap)
- if(state.mode==='kit'){
-  const roles=kitRoles(state),choices=[]
-  for(const r of roles){
-    let candidates
-    if(!r.id)candidates=items.filter(x=>r.test(x)&&!state.exclude?.some(t=>has(x.t,t))&&(!state.brands?.length||state.brands.some(b=>has(x.n,b))||(state.allowAccessoryBrands&&r.reason!=='Produto solicitado'))).sort((a,b)=>a.cost-b.cost).map(x=>({...x,score:25,reason:r.reason}))
-    else candidates=rank(items.filter(x=>!state.volume||x.v===state.volume),{...state,brands:state.brands||[],names:[],volume:null,cheap:false},r.id,{kit:true,focus:r.focus,role:r.test,safe:!r.focus,reason:r.reason})
-    const sorted=[...candidates].sort((a,b)=>a.cost-b.cost);const shortlist=[...new Map([...candidates.slice(0,12),...sorted.slice(0,10)].map(x=>[x.p.id,x])).values()];choices.push(shortlist)
-  }
-  // Beam search: maximize covered kit steps before relevance/price; no duplicates.
-  let plans=[{rows:[],total:0,score:0,priority:0}]
-  for(const [step,options] of choices.entries()){
-    let next=[]
-    for(const plan of plans){next.push(plan);for(const x of options){if((state.kitCount&&plan.rows.length>=state.kitCount)||plan.total+x.cost>cap||plan.rows.some(r=>r.p.id===x.p.id||r.n===x.n))continue;next.push({rows:[...plan.rows,x],total:plan.total+x.cost,score:plan.score+x.score,priority:plan.priority+(step===0?4:step===1?2:1)})}}
-    const order=(a,b)=>b.rows.length-a.rows.length||b.priority-a.priority||(state.cheap?a.total-b.total:b.score-a.score||a.total-b.total)
-    next.sort(order)
-    // Keep both relevant and inexpensive plans so an early expensive option cannot block a later step.
-    const byCost=[...next].sort((a,b)=>b.rows.length-a.rows.length||a.total-b.total||b.priority-a.priority)
-    const cheapest=new Map()
-    for(const plan of byCost){const key=plan.rows.length+':'+plan.priority;if(!cheapest.has(key))cheapest.set(key,plan)}
-    plans=[...new Set([...next.slice(0,200),...cheapest.values(),...byCost.slice(0,100)])]
-  }
-  const valid=plans.filter(p=>p.total>=min&&p.rows.some(x=>state.goal==='acessorios'||x.reason==='Produto solicitado'||!['acessorios'].includes(x.c)&&x.c!==fold('Acessórios')&&!/pano|aplicador|escova/i.test(x.reason)))
-  const best=valid.sort((a,b)=>b.rows.length-a.rows.length||b.priority-a.priority||(state.cheap?a.total-b.total:b.score-a.score||a.total-b.total)).find(p=>!state.names?.length||p.rows.some(x=>x.reason==='Produto solicitado'))
-  if(!best){
-    if(!state.goal&&state.brands?.length&&!state.names?.length){
-      return items.filter(x=>state.brands.some(b=>has(x.n,b))&&(!state.volume||x.v===state.volume)&&!state.exclude?.some(t=>has(x.t,t))&&x.cost>=min&&!risky.test(x.t)&&!mechanical.has(goals.find(g=>g.category.some(c=>fold(c)===x.c))?.id)).sort((a,b)=>a.cost-b.cost).slice(0,1).map(x=>({p:x.p,reason:'Produto da marca solicitada · kit não disponível',qty:1}))
-    }
-    return []
-  }
-  return best.rows.map(x=>({p:x.p,reason:x.reason,qty:1}))
- }
+ if(state.mode==='kit')return selectKit(products,state,cents)
  let all=rank(items,state,state.goal).filter(x=>x.cost*qty>=min)
  if(state.mode==='compare'&&state.names?.length>1){const result=[];for(const name of state.names){const item=all.find(x=>x.n===name);if(item)result.push(item)}all=result}
  else if(!state.names?.length&&!state.volume){const seen=new Set();all=all.filter(x=>{if(seen.has(x.n))return false;seen.add(x.n);return true})}
