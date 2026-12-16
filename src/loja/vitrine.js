@@ -6,7 +6,7 @@ const filter = $('#filter')
 const order = $('#order')
 const currency = new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'})
 const money = value => currency.format(value)
-const pixDiscount = 10
+let pixDiscount = 10
 const reais = cents => money(cents / 100)
 function prices(p, qty=1){
   const card = Math.round(p.price * 100)
@@ -19,7 +19,8 @@ function priceBlock({pix,card}){
 }
 const e = value => String(value ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 const normalize = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'')
-const whatsapp = message => 'https://wa.me/5579996551400?text=' + encodeURIComponent('Olá! ' + message)
+let whatsappNumber = '5579996551400'
+const whatsapp = message => 'https://wa.me/' + whatsappNumber + '?text=' + encodeURIComponent('Olá! ' + message)
 const external = 'target="_blank" rel="noopener noreferrer"'
 const icons = {
   mute:'M3 9h4l5-4v14l-5-4H3ZM16 10l5 5m-5 0 5-5',
@@ -143,6 +144,24 @@ function changeSlide(i) {
   }
   syncShow()
 }
+window.addEventListener('blackblue:site-settings', event => {
+  const config = event.detail || {}
+  const copy = config.copy || {}
+  if (/^55\d{10,11}$/.test(copy.whatsapp || '')) whatsappNumber = copy.whatsapp
+  const discount = Number(copy.pixDiscount)
+  if (Number.isInteger(discount) && discount >= 0 && discount <= 30) pixDiscount = discount
+  const keys = [
+    ['heroTitle','heroAccent'],
+    ['heroVideoTitle','heroVideoAccent'],
+    ['heroPhotoTitle','heroPhotoAccent']
+  ]
+  for (let i = 0; i < keys.length; i++) {
+    if (copy[keys[i][0]]) slides[i].title = copy[keys[i][0]]
+    if (copy[keys[i][1]]) slides[i].accent = copy[keys[i][1]]
+  }
+  changeSlide(current)
+  if (categories.length) renderCategories()
+})
 // A galeria e a capa têm estados de reprodução independentes.
 const {syncClips,playClip,toggleSound,expandClip}=createGallery()
 function createGallery(){
@@ -349,7 +368,7 @@ function renderCategories(){
     if(tiles.length<6 && !tiles.some(t=>t.cat===cat)) tiles.push({cat,short:cat,image:'pintura'})
   })
   $('#tiles').innerHTML=tiles.map(({cat,short,image})=>`<button class="tile" data-category="${e(cat)}" aria-label="${e(cat)}" aria-pressed="false">
-    <img class="tile-art" src="./loja/categorias/${image}.webp" alt="" loading="lazy" width="480" height="420">
+    <img class="tile-art" src="${e(window.blackBlueCategoryImages?.[image] || "./loja/categorias/" + image + ".webp")}" alt="" loading="lazy" width="480" height="420">
     <span>${e(short)}</span></button>`).join('')
   filter.innerHTML='<option value="">Categorias</option>'+categories.map(c=>`<option value="${e(c)}">${e(c)}</option>`).join('')
   $('#categorias').hidden=!tiles.length
