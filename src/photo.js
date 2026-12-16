@@ -1,7 +1,7 @@
 import { webp } from './webp.js'
 import { removeBackground } from '@bg0/browser'
 
-// Product photos are cut out locally, then composited into the Black Blue square format.
+// Keep the transparent cutout so the public card supplies the Black Blue background.
 const size = 1024
 export const photoExtensions = { 'image/webp': 'webp' }
 
@@ -25,26 +25,17 @@ export async function preparePhoto(file, onProgress = () => {}) {
     throw new Error('Não foi possível remover o fundo automaticamente. Confira a conexão e tente novamente. Detalhe: ' + (error?.message || 'falha de processamento'))
   }
   onProgress('Centralizando o produto e preparando o padrão Black Blue…')
+  const blob = await frameCutout(cutout)
+  onProgress('Foto pronta no padrão do site.')
+  return blob
+}
+
+export async function frameCutout(cutout) {
   const uri = URL.createObjectURL(cutout)
   const image = new Image()
   try {
     image.src = uri
     await image.decode()
-    const canvas = document.createElement('canvas')
-    canvas.width = size
-    canvas.height = size
-    const ctx = canvas.getContext('2d', { alpha: false })
-    const bg = ctx.createLinearGradient(0, 0, size, size)
-    bg.addColorStop(0, '#0d1423')
-    bg.addColorStop(.5, '#101b2e')
-    bg.addColorStop(1, '#090d17')
-    ctx.fillStyle = bg
-    ctx.fillRect(0, 0, size, size)
-    const glow = ctx.createRadialGradient(size * .5, size * .44, 24, size * .5, size * .44, size * .63)
-    glow.addColorStop(0, 'rgba(43,110,230,.16)')
-    glow.addColorStop(1, 'rgba(43,110,230,0)')
-    ctx.fillStyle = glow
-    ctx.fillRect(0, 0, size, size)
     // Measure the opaque subject instead of centering the camera frame.
     const probe = document.createElement('canvas')
     const ratio = 512 / Math.max(image.naturalWidth, image.naturalHeight)
@@ -63,16 +54,20 @@ export async function preparePhoto(file, onProgress = () => {}) {
     }
     if (count < w*h*.002 || count > w*h*.995) throw new Error('Não consegui separar o produto. Tente uma foto com mais contraste e espaço ao redor.')
     const dx=image.naturalWidth/w, dy=image.naturalHeight/h
-    const scale = size*.82 / Math.max((right-left+1)*dx,(bottom-top+1)*dy)
+    // Size the transparent image to the subject, with a small safety margin.
+    // The card itself provides the surrounding space and its own lighting.
+    const subjectW=(right-left+1)*dx, subjectH=(bottom-top+1)*dy
+    const scale = size*.9 / Math.max(subjectW,subjectH)
+    const pad=size*.05
+    const canvas=document.createElement('canvas')
+    canvas.width=Math.ceil(subjectW*scale+pad*2)
+    canvas.height=Math.ceil(subjectH*scale+pad*2)
+    const ctx=canvas.getContext('2d',{alpha:true})
+    ctx.imageSmoothingQuality='high'
     const cx=(left+right+1)*dx/2, cy=(top+bottom+1)*dy/2
-    ctx.shadowColor = 'rgba(0,0,0,.34)'
-    ctx.shadowBlur = 32
-    ctx.shadowOffsetY = 16
-    ctx.drawImage(image, size/2-cx*scale, size/2-cy*scale, image.naturalWidth*scale, image.naturalHeight*scale)
-    ctx.shadowColor = 'transparent'
-    const blob = await webp(canvas,.86)
+    ctx.drawImage(image, canvas.width/2-cx*scale, canvas.height/2-cy*scale, image.naturalWidth*scale, image.naturalHeight*scale)
+    const blob = await webp(canvas,.92)
     if (!blob || blob.size > 6 * 1024 * 1024) throw new Error('A imagem final ficou maior que o permitido.')
-    onProgress('Foto pronta no padrão do site.')
     return blob
   } finally {
     URL.revokeObjectURL(uri)

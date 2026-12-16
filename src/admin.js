@@ -187,6 +187,7 @@ function updatePhotoPreview() {
     source = link
   }
 
+  element('reprocess-photo').hidden = !useStoredPhoto || !!file || /-cutout\.webp$/i.test(editing?.photo_path || '')
   frame.hidden = !source
   if (source) photo.src = source
   else photo.removeAttribute('src')
@@ -236,7 +237,7 @@ async function saveProduct(formData) {
   if (file.size) {
     const photo = processedPhoto
     if (!photo || selectedFile !== productForm.elements.photo.files[0]) throw new Error('Aguarde a remoção do fundo.')
-    const path = sku + '/' + crypto.randomUUID() + '.' + photoExtensions[photo.type]
+    const path = sku + '/' + crypto.randomUUID() + '-cutout.' + photoExtensions[photo.type]
     const { error } = await backend.storage.from(photoBucket).upload(path, photo, { contentType: photo.type })
     if (error) throw new Error('Não foi possível enviar a foto. Tente novamente.')
     uploaded = path
@@ -289,6 +290,24 @@ if (!backend) {
   element('search').addEventListener('input', render)
   element('visibility').addEventListener('change', render)
   for (const close of document.querySelectorAll('[data-close]')) close.addEventListener('click', () => close.closest('dialog').close())
+  element('reprocess-photo').addEventListener('click', async () => {
+    const product = editing
+    const btn = element('reprocess-photo')
+    btn.disabled = true
+    try {
+      status(photoStatus, 'Carregando a foto atual…')
+      const response = await fetch(productPhoto(backend, product))
+      if (!response.ok) throw new Error('Não foi possível carregar a foto.')
+      const image = await response.blob()
+      if (!editor.open || product !== editing || productForm.elements.photo.files.length) return
+      const transfer = new DataTransfer()
+      transfer.items.add(new File([image], 'foto-atual.webp', {type:'image/webp'}))
+      productForm.elements.photo.files = transfer.files
+      await processSelection()
+    } catch (err) {
+      if (editor.open && product === editing) status(photoStatus, 'Envie novamente a foto original para corrigir o padrão.', true)
+    } finally { btn.disabled = false }
+  })
   productForm.elements.photo.addEventListener('change', processSelection)
   for (const field of ['photo_url', 'remove_photo']) {
     productForm.elements.namedItem(field).addEventListener('change', updatePhotoPreview)

@@ -331,29 +331,29 @@ dialog.drawer{width:min(100%,478px);max-width:100%;margin:0 0 0 auto;height:100d
 }
 
 /* Os recortes do catálogo compartilham o fundo da vitrine. */
-.photo:not(.cover) img[src*="/loja/produtos/"] {
+.photo:not(.cover) img:is([src*="/loja/produtos/"],[src*="-cutout.webp"]) {
   mix-blend-mode: normal;
   filter: drop-shadow(0 4px 7px #000a);
 }
 
-.shot .photo:not(.cover):has(img[src*="/loja/produtos/"]) {
+.shot .photo:not(.cover):has(img:is([src*="/loja/produtos/"],[src*="-cutout.webp"])) {
   padding: 9px;
 }
 
-.big-shot .photo:not(.cover):has(img[src*="/loja/produtos/"]) {
+.big-shot .photo:not(.cover):has(img:is([src*="/loja/produtos/"],[src*="-cutout.webp"])) {
   padding: 16px;
 }
 
-.shot .photo:not(.cover) img[src*="/loja/produtos/"] {
+.shot .photo:not(.cover) img:is([src*="/loja/produtos/"],[src*="-cutout.webp"]) {
   transform: none;
 }
 
 @media (max-width: 600px) {
-  .shot .photo:not(.cover):has(img[src*="/loja/produtos/"]) {
+  .shot .photo:not(.cover):has(img:is([src*="/loja/produtos/"],[src*="-cutout.webp"])) {
     padding: 6px 6px 16px;
   }
 
-  .big-shot .photo:not(.cover):has(img[src*="/loja/produtos/"]) {
+  .big-shot .photo:not(.cover):has(img:is([src*="/loja/produtos/"],[src*="-cutout.webp"])) {
     padding: 9px;
   }
 }
@@ -759,3 +759,6 @@ a .whatsapp-logo{width:22px;height:22px;fill:currentColor}
   .hero .ring{background:#ffffff06;border-color:#ffffff22}
   .hero .direction{gap:6px}
 }
+
+/* Transparent product uploads use the existing card scene, never a baked-in square. */
+.photo img[src*="-cutout.webp"] {mix-blend-mode:normal;filter:drop-shadow(0 4px 7px #000a)}

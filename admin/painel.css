@@ -91,3 +91,7 @@ dialog .actions { justify-content: flex-end; }
 .sections button[aria-pressed=true] {background:#193b6b;border-color:#3569a5;color:white}
 .sections button:active {transform:scale(.98)}
 @media(max-width:480px){header{gap:10px;padding:12px}header a{font-size:.86rem}}
+
+/* Match the real catalog scene in the photo preview. */
+.photo-preview img {height:230px;padding:9px;background:linear-gradient(115deg,transparent 9%,#0772ff45 12%,#459fffaa 12.3%,#005aff36 12.7%,transparent 16%),linear-gradient(-65deg,transparent 9%,#0772ff40 11.6%,#459fffaa 12%,#005aff36 12.35%,transparent 16%),radial-gradient(ellipse at 50% 95%,#0f438e72,transparent 55%),linear-gradient(180deg,#040506 40%,#051026 83%,#01050f);filter:none;}
+.photo-preview img[data-fit="cover"]{padding:0;}
