@@ -51,16 +51,16 @@ function icon(name) {
 }
 $$('[data-icon]').forEach(el => el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon)))
 
-const slides = [
-  [$('.hero h1 span').textContent,$('.hero h1 em').textContent,$('#intro').textContent,$('#explore span').textContent,''],
-  ['Limpeza','e proteção','Confira desengraxantes, limpadores, ceras e outros produtos para cuidar do seu veículo.','Ver catálogo',''],
-  ['Proteção da','pintura','Encontre ceras, selantes e outros produtos para proteger a pintura do seu veículo.','Ver produtos','Proteção e brilho']
-]
 const hero = $('.hero')
+const heroTitle = $('.hero h1')
 const heroFilm = $('#hero-film')
+const exploreTitle = $('#explore span')
+const slides = [
+  {title:heroTitle.textContent, action:exploreTitle.textContent},
+  {title:'Limpeza E Proteção', action:'Ver Catálogo'},
+  {title:'Proteção Da Pintura', action:'Ver Produtos', category:'Proteção e brilho'}
+]
 const filmIndex = 1
-const mobileCover = matchMedia('(max-width:700px)')
-const coverVideo = () => './loja/filmes/capa' + (mobileCover.matches ? '-m' : '') + '.mp4'
 const media = $$('.slides .slide')
 const toggle = $('[data-action=toggleShow]')
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -103,6 +103,7 @@ function syncShow() {
 heroFilm.addEventListener('ended',advanceFilm)
 heroFilm.addEventListener('playing',()=>{
   if(current!==filmIndex || !canRun()) heroFilm.pause()
+  else media[filmIndex].classList.add('has-played')
 })
 toggle.addEventListener('click',()=>{
   paused = !paused
@@ -125,21 +126,16 @@ if('IntersectionObserver' in window) {
 function changeSlide(i) {
   const previous = current
   current = (i + slides.length) % slides.length
-  if(current===filmIndex && previous!==filmIndex && heroFilm.readyState) heroFilm.currentTime=0
-  const [title, accent, intro, label] = slides[current]
+  if(current===filmIndex && previous!==filmIndex) {
+    media[filmIndex].classList.remove('has-played')
+    if(heroFilm.currentTime) heroFilm.currentTime=0
+  }
+  const {title, action} = slides[current]
+  hero.classList.toggle('showing-film',current===filmIndex)
   media.forEach((el,n) => el.classList.toggle('shown', n===current))
   $$('[data-slide]').forEach((b,n) => b.setAttribute('aria-pressed', n===current))
-  $('.hero h1 span').textContent = title
-  $('.hero h1 em').textContent = accent
-  $('#intro').textContent = intro
-  $('#explore span').textContent = label
-  const filmButton = $('[data-action=film]')
-  const filmLabel = current===filmIndex ? 'Ampliar vídeo' : 'Ver vídeo'
-  const filmIcon = current===filmIndex ? 'expand' : 'play'
-  filmButton.querySelector('span').textContent = filmLabel
-  filmButton.querySelector('i').dataset.icon = filmIcon
-  filmButton.querySelector('i').innerHTML = icon(filmIcon)
-  filmButton.setAttribute('aria-label',filmLabel+' da loja')
+  heroTitle.textContent = title
+  exploreTitle.textContent = action
   if(previous!==current){
     $('#message').classList.remove('reveal')
     requestAnimationFrame(()=>requestAnimationFrame(()=>$('#message').classList.add('reveal')))
@@ -483,7 +479,7 @@ function renderList(reset=true){
   if($('#total').textContent!==count)$('#total').textContent=count
   const grid=$('#grid')
   if(!result.length){
-    grid.innerHTML=`<div class="empty">${icon('search')}<h3>${filtering?'Nenhum produto encontrado.':'Sem produtos disponíveis no momento.'}</h3>${filtering?'<p>Tente outro nome ou remova os filtros.</p><button class="primary" data-action="clear">Ver todos os produtos</button>':contact()}</div>`
+    grid.innerHTML=`<div class="empty">${icon('search')}<h3>${filtering?'Nenhum Produto Encontrado':'Catálogo Indisponível'}</h3>${filtering?'<p>Tente outro nome ou remova os filtros.</p><button class="primary" data-action="clear">Ver todos os produtos</button>':contact()}</div>`
   }else{
     const nodes=result.slice(0,limit).map(nodeFor)
     const keep=new Set(nodes)
@@ -613,7 +609,7 @@ new IntersectionObserver(([entry])=>{
 },{rootMargin:'-86px 0px -72px 0px'}).observe($('#produtos'))
 filter.addEventListener('change',()=>{markCategory();renderList()})
 order.addEventListener('change',()=>renderList())
-$('#explore').addEventListener('click',()=>choose(slides[current][4],false))
+$('#explore').addEventListener('click',()=>choose(slides[current].category,false))
 
 
 let toastTimer
@@ -664,7 +660,7 @@ function guide(showAll){
     const n=products.filter(p=>p.category===cat).length
     return `<button class="group row" data-category="${e(cat)}">${e(title)}<small>${n} ${n===1?'item':'itens'}</small></button>`
   }).join('')
-  openPanel(showAll?'Todas as categorias':'O que você quer fazer?',`<div class="stack"><div>${rows}</div>
+  openPanel(showAll?'Todas As Categorias':'Ajuda Na Escolha',`<div class="stack"><div>${rows}</div>
     <button data-category="" class="primary">Ver todos os produtos</button>${contact()}</div>`)
 }
 function toggleFavorite(p){
@@ -682,7 +678,7 @@ function toggleFavorite(p){
 function showFavorites(){
   const saved=products.filter(p=>favorites.has(p.id))
   openPanel('Favoritos',saved.length?`<div class="stack">${saved.map(p=>mini(p)).join('')}</div>`:
-    `<div class="empty">${icon('heart')}<h3>Seus favoritos ficam aqui.</h3><p class="muted">Toque no coração de um produto para guardar sua seleção.</p><button data-category="" class="primary">Ver produtos</button></div>`)
+    `<div class="empty">${icon('heart')}<h3>Sem Favoritos</h3><p class="muted">Toque no coração de um produto para guardar sua seleção.</p><button data-category="" class="primary">Ver produtos</button></div>`)
 }
 function stepper(p,n,context){
   return `<div class="qty">
@@ -712,7 +708,7 @@ function detail(p){
           ${p.volume?`<span class="measure">${e(p.volume)}</span>`:''}
         </div>
         <section class="product-description" aria-label="Descrição do produto">
-          <h4>Sobre este produto</h4>
+          <h4>Sobre O Produto</h4>
           <p>${e(descriptionText(p))}</p>
           ${p.usage?`<details><summary>Como usar</summary><p>${e(p.usage)}</p></details>`:''}
           ${p.features?.length?`<p>${p.features.map(e).join(' · ')}</p>`:''}
@@ -729,7 +725,7 @@ function detail(p){
         </div>
       </div>
     </div>
-    ${related.length?`<h3 class="detail-more">Veja também</h3><div class="related-grid">${related.map(p=>mini(p,true)).join('')}</div>`:''}`,'detail')
+    ${related.length?`<h3 class="detail-more">Veja Também</h3><div class="related-grid">${related.map(p=>mini(p,true)).join('')}</div>`:''}`,'detail')
 }
 function add(p,n=1){
   const old=cart.get(p.id)||0
@@ -780,7 +776,7 @@ Poderiam confirmar a disponibilidade e o prazo de entrega?`
 function renderCart(){
   const list=selected()
   if(!list.length){
-    openPanel('Seu carrinho',`<div class="empty">${icon('bag')}<h3>Seu carrinho está vazio.</h3><p class="muted">Adicione produtos para finalizar seu pedido pelo WhatsApp.</p><button class="primary" data-category="">Explorar produtos</button></div>`)
+    openPanel('Seu Carrinho',`<div class="empty">${icon('bag')}<h3>Carrinho Vazio</h3><p class="muted">Adicione produtos para finalizar seu pedido pelo WhatsApp.</p><button class="primary" data-category="">Explorar produtos</button></div>`)
     return
   }
   const rows=list.map(p=>`<div class="line" data-line="${p.index}">
@@ -792,10 +788,10 @@ function renderCart(){
     </div>
     <button class="icon del" data-action="remove" data-i="${p.index}" aria-label="Remover ${e(label(p))}">${icon('trash')}</button>
   </div>`).join('')
-  openPanel('Seu carrinho',`<div class="cart-layout">
+  openPanel('Seu Carrinho',`<div class="cart-layout">
     <section class="cart-lines" aria-label="Produtos no carrinho">${rows}</section>
-    <section class="summary" aria-label="Resumo do pedido">
-    <h3>Resumo do pedido</h3>
+    <section class="summary" aria-label="Resumo Do Pedido">
+    <h3>Resumo Do Pedido</h3>
     <div class="row muted"><span>Entrega</span><span>A consultar</span></div>
     <div>Total estimado<div data-sum>${priceBlock(totals())}</div></div>
     ${flannelOffer()}
@@ -832,16 +828,15 @@ async function copyCart(){
 }
 function privacy(){
   openPanel('Privacidade',`<div class="stack">
-    <h3>Sua seleção</h3><p>Este navegador guarda os códigos e as quantidades no carrinho e os códigos dos seus favoritos. Também armazena temporariamente o catálogo público para acelerar a consulta. Você pode apagar suas seleções a qualquer momento.</p>
-    <h3>Serviços externos</h3><p>Ao abrir o WhatsApp, a lista do pedido vai no link da conversa. A loja recebe a mensagem quando você confirma o envio. O WhatsApp, o Instagram e o Google Maps têm suas próprias políticas de privacidade.</p>
+    <h3>Sua Seleção</h3><p>Este navegador guarda os códigos e as quantidades no carrinho e os códigos dos seus favoritos. Também armazena temporariamente o catálogo público para acelerar a consulta. Você pode apagar suas seleções a qualquer momento.</p>
+    <h3>Serviços Externos</h3><p>Ao abrir o WhatsApp, a lista do pedido vai no link da conversa. A loja recebe a mensagem quando você confirma o envio. O WhatsApp, o Instagram e o Google Maps têm suas próprias políticas de privacidade.</p>
     <button data-action="clearCart" class="secondary">Apagar meu carrinho</button>
     <button data-action="clearFavorites" class="secondary">Apagar meus favoritos</button>
   </div>`,'privacy')
 }
 const actions={
-  menu:()=>openPanel('Menu',`<div class="stack"><nav>${$$('#links a').map(a=>`<a href="${a.hash}" data-action="close">${a.textContent}</a>`).join('')}<a href="#ofertas" data-action="close" ${$('#ofertas').hidden?'hidden':''}>Em destaque</a></nav>${contact()}</div>`),
+  menu:()=>openPanel('Menu',`<div class="stack"><nav>${$$('#links a').map(a=>`<a href="${a.hash}" data-action="close">${a.textContent}</a>`).join('')}<a href="#ofertas" data-action="close" ${$('#ofertas').hidden?'hidden':''}>Em Destaque</a></nav>${contact()}</div>`),
   close:closePanel, prev:()=>changeSlide(current-1),next:()=>changeSlide(current+1),
-  film:()=>openPanel('Black Blue',`<video src="${e(heroFilm.currentSrc || coverVideo())}" controls muted autoplay playsinline aria-label="Apresentação da Black Blue"></video>`,'film'),
   play:playClip,sound:toggleSound,expand:expandClip,
   search:()=>{$('#produtos').scrollIntoView({behavior:'instant'});query.focus({preventScroll:true})},
   zoom:()=>{
