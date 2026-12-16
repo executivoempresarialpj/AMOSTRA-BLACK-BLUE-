@@ -63,3 +63,40 @@ test('kit de lavagem usa orçamento e etapas distintas, sem passar do teto',()=>
  assert.ok(cost<=8000)
  assert.ok(cost>=5000)
 })
+
+const inventory=[
+ ...products,
+ {name:'Vonixx Vexus',category:'Limpeza externa',description:'Limpador para rodas e motores'},
+ {name:'H7 Desengraxante Multiuso',category:'Limpeza externa',description:'Limpeza pesada de motores'},
+ {name:'Razux Foxy',category:'Limpeza externa',description:'Removedor de graxa para limpeza de correntes'},
+ {name:'Escova Azul para Limpeza de Corrente',category:'Acessórios'},
+ {name:'Motul C2 Chain Lube Road',category:'Lubrificantes',description:'Lubrificante para corrente limpa'},
+ {name:'Vonixx Verniz de Motor',category:'Pneus e acabamento'},
+ {name:'Cera em Spray',category:'Proteção e brilho',description:'Cera em spray para dar brilho à pintura'},
+ {name:'Cera em Pasta',category:'Proteção e brilho',description:'Cera em pasta para pintura'},
+ {name:'Óleo de Motor',category:'Óleos de motor'},
+ {name:'V-Light',category:'Proteção e brilho',description:'Proteção de faróis'}
+].map((p,i)=>({id:String(i),price:40,...p}))
+function search(q,prev){
+ const state=parseRequest(q,prev,inventory)
+ return {state,items:recommend(inventory,state,p=>100*p.price).map(x=>x.p.name)}
+}
+test('sujeira no motor não leva a óleos, vernizes ou shampoos',()=>{
+ for(const q of ['motor encardido','motro sujo','lavar o motor','motor cheio de óleo','tirar graxa do motor'])assert.deepEqual(search(q).items,['Vonixx Vexus','H7 Desengraxante Multiuso'],q)
+ assert.deepEqual(search('motor encardido até 30 reais').items,[])
+ assert.deepEqual(search('limpeza do motor por dentro').items,[])
+ assert.deepEqual(search('motor sujo vonixx').items,['Vonixx Vexus'])
+})
+test('corrente distingue limpeza, escova, lubrificação e pedido combinado',()=>{
+ const {state,items}=search('corrente')
+ assert.ok(state.ask);assert.deepEqual(items,[])
+ for(const q of ['limpar','limpar a corente','limpar corrente sem lubrificar','corrente da moto encardida'])assert.deepEqual(search(q,state).items,['Razux Foxy','Escova Azul para Limpeza de Corrente'],q)
+ assert.deepEqual(search('lubrificar',state).items,['Motul C2 Chain Lube Road'])
+ assert.equal(search('limpar e lubrificar a corrente').items.length,3)
+})
+test('brilho considera superfície, formato e continuação da conversa',()=>{
+ for(const q of ['cera','quero dar brilho','carro sem brilho','deixar a pintura brilhando'])assert.deepEqual(search(q).items,['Cera em Spray','Cera em Pasta'],q)
+ assert.deepEqual(search('em pasta',search('cera').state).items,['Cera em Pasta'])
+ assert.deepEqual(search('brilho nos pneus').items,['Vintex Pneu Pretinho'])
+ assert.deepEqual(search('brilho no motor').items,['Vonixx Verniz de Motor'])
+})

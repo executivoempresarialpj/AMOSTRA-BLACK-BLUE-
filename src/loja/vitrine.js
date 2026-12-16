@@ -721,6 +721,7 @@ function renderAdvisor(){
   const cautionText=caution(advisor)
   const lowest=rows.length?Math.min(...rows.map(({p,qty=1})=>prices(p,qty)[advisor.payment])):null
   const text=!advisorActive?'Olá! Sou o consultor da Black Blue. Me conte o que você precisa fazer no seu veículo ou qual produto procura. Posso montar um kit, comparar e calcular os preços.':
+    advisor.ask?advisor.ask:
     advisor.unknownBrand?'Não reconheci a marca ou nome “'+advisor.unknownBrand+'” no catálogo. Escolha uma marca disponível ou escreva o nome do produto.':
     advisor.unknown?'Para fazer uma boa recomendação, me diga o que deseja limpar, proteger ou comprar. Também pode informar o nome do produto.':
     !rows.length?(selectedBrands.length?'Não encontrei itens da marca '+selectedBrands.join(' ou ')+' que atendam os filtros. Altere o orçamento, a necessidade ou a marca.':'Não encontrei uma opção que atenda todos os critérios no catálogo. Tente remover um filtro, aumentar o orçamento ou consultar a equipe.'):
@@ -728,7 +729,7 @@ function renderAdvisor(){
     compare?'Compare as finalidades, volumes e valores das opções do catálogo.':
     priceMode?'Confira os preços atuais no Pix e no cartão.':
     detailMode?'Estas são as informações disponíveis no catálogo. Siga sempre as instruções do rótulo.':
-    'Encontrei '+rows.length+' '+(rows.length===1?'opção':'opções')+(active?' para '+active.hint.toLowerCase():' para sua busca')+'. '+(budget!=null?'Todos os itens respeitam seu limite no '+method+'.':'')
+    'Encontrei '+rows.length+' '+(rows.length===1?'opção':'opções')+(active?' para '+(rows[0]?.reason||active.hint).toLowerCase():' para sua busca')+'. '+(budget!=null?'Todos os itens respeitam seu limite no '+method+'.':'')
   const chip=(action,value,label,pressed)=>`<button type="button" class="advisor-chip" data-action="${action}" data-value="${e(value)}" aria-pressed="${pressed}">${e(label)}</button>`
   const cards=rows.map(({p,reason,qty=1})=>{
     const added=cart.get(p.id)||0,desc=descriptionText(p)
@@ -1087,5 +1088,6 @@ document.addEventListener('click',ev=>{
   actions[action]?.(products[b.dataset.i],b)
 })
 load()
+
 
 

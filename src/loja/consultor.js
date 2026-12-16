@@ -101,8 +101,87 @@ function identify(q,products){
  for(const a of list){if(a.score<7||result.some(r=>a.tokens.length&&a.tokens.every(t=>r.tokens.includes(t))))continue;result.push(a);if(result.length===4)break}
  return result.map(x=>x.name)
 }
+// Correct only unambiguous single edits in a narrow vocabulary.
+const vocabulary='encardido encardida corrente correntes motor pneus pneu brilho brilhante brilhando cera ceras lavar limpar lavagem estofado estofados vidro vidros banco bancos painel couro rodas plastico plasticos desbotado lubrificar desengraxar parabrisa polimento hidratar espelhado'.split(' ')
+function near(a,b){
+ if(Math.abs(a.length-b.length)>1)return false
+ if(a.length>b.length)return near(b,a)
+ let i=0
+ while(i<a.length&&a[i]===b[i])i++
+ if(a.length!==b.length)return a.slice(i)===b.slice(i+1)
+ return a.slice(i+1)===b.slice(i+1)||a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2)
+}
+function conversational(q,products){
+ const protectedWords=new Set([...generic,...products.flatMap(p=>fold(p.name).split(' '))])
+ return q.replace(/\bsera que\b/g,'').replace(/\bsem brilho\b/g,'opaco').replace(/\b(?:dar um grau|dar aquele trato) na pintura\b/g,'brilho na pintura')
+ .replace(/\b(?:encerar|enceramento|encerada)\b/g,'cera')
+ .replace(/\b(?:limpando|limpah|limpazinho)\b/g,'limpar')
+ .replace(/\b(?:cheiroso|cheirosinho|perfumada|cheirosa|perfumar)\b/g,'aroma')
+ .replace(/\b(?:riscado|riscada|arranhado|arranhada|micro riscos)\b/g,'riscos')
+ .replace(/\b[a-z]{4,}\b/g,w=>{
+   if(protectedWords.has(w)||vocabulary.includes(w))return w
+   const hits=vocabulary.filter(t=>near(w,t))
+   return hits.length===1?hits[0]:w
+ })
+}
+// Require evidence from the product itself, even when categories overlap.
+const tasks={
+ motor:['externa','Limpeza externa do motor',x=>x.c==='limpeza externa'&&/\bmotores\b|\bmotor\b/.test(x.t)&&/limp|desengrax/.test(x.t)],
+ verniz:['brilho','Acabamento do motor',x=>has(x.n,'verniz de motor')],
+ corrente:['externa','Limpeza da corrente',x=>/\bcorrentes?\b/.test(x.t)&&/limp|desengrax|removedor/.test(x.t)&&!/(lubrificant|chain lube)/.test(x.n)&&x.c!=='lubrificantes'],
+ lubrificar:['lubrificantes','Lubrificação da corrente',x=>x.c==='lubrificantes'&&/\bcorrentes?\b|chain lube/.test(x.t)],
+ cera:['brilho','Cera para a pintura',x=>x.c==='protecao e brilho'&&/\b(cera|wax|waxx)\b/.test(x.n+' '+x.d)],
+ brilho:['brilho','Brilho da pintura',x=>x.c==='protecao e brilho'&&/pintura|carroceria|cera/.test(x.d)&&/brilho|lustro|cera/.test(x.d)],
+ banco:['interior','Limpeza de estofados',x=>x.c==='limpeza interna'&&/estofad|tecido|bancos/.test(x.d)&&/limp/.test(x.d)],
+ painel:['interior','Limpeza de plásticos internos',x=>x.c==='limpeza interna'&&/paineis|painel|plasticos/.test(x.d)],
+ rodas:['externa','Limpeza de rodas',x=>x.c==='limpeza externa'&&/\brodas?\b/.test(x.d)&&/limp/.test(x.d)&&!risky.test(x.d)],
+ rodasBrilho:['pneus','Proteção das rodas',x=>/\brodas?\b/.test(x.d)&&/coating|selante/.test(x.d)],
+ pneus:['pneus','Acabamento dos pneus',x=>/\bpneus?\b/.test(x.n+' '+x.d)&&x.c==='pneus e acabamento'&&/pretinho|preteador|revitalizador|selante|gel para pneus/.test(x.n+' '+x.d)],
+ vidro:['vidros','Limpeza dos vidros',x=>x.c==='vidros'&&/limpador|limpa para brisa/.test(x.n+' '+x.d)&&!/anti fog|antiembacante/.test(x.n)],
+ gordura:['externa','Remoção de graxa',x=>x.c==='limpeza externa'&&/graxa/.test(x.d)],
+ piche:['externa','Remoção de piche',x=>x.c==='limpeza externa'&&has(x.d,'piche')],
+ odores:['interior','Neutralização de odores',x=>/neutralizar odores|elimina odores/.test(x.d)],
+ farois:['brilho','Proteção dos faróis',x=>/farois|farol/.test(x.d)&&/prote/.test(x.d)]
+}
+function need(q,focus){
+ const dirty=/\b(lav\w*|limp\w*|encard\w*|suj\w*|marrom|amarelado|engordur\w*|oleos\w*|desengrax\w*|graxa|barro|lama|manch\w*|imund\w*|ensebad\w*|empoeir\w*|grud\w*|desencard\w*|gordura)\b/.test(q)
+ const shine=/\b(brilh\w*|espelhad\w*|opac\w*|lustra\w*|reluz\w*|sem vida|efeito molhado|fosco de sol|apagada)\b/.test(q)
+ const task=k=>[k,tasks[k][0]]
+ if(/\b(fedendo|mau cheiro|cheiro ruim|fedor|tirar cheiro|tirar o cheiro|neutralizar odores)\b/.test(q))return task('odores')
+ if(/\bcorrentes?\b/.test(q)){
+   if(/lubrific|oleo|chain lube|engraxar/.test(q)&&!dirty)return task('lubrificar')
+   if(dirty||has(q,'escova'))return task('corrente')
+ }
+ if(has(q,'motor')&&!/carter|flush|radiador|aditivo|injecao|combustivel/.test(q)){
+   if(dirty||/cheio de oleo|vazou oleo|tirar (o )?oleo|remover (o )?oleo/.test(q))return task('motor')
+   if(shine||/verniz|acabamento/.test(q))return task('verniz')
+ }
+ if(/\b(escova|aplicador|flanela|luva|pincel|toalha|boina)\b/.test(q))return null
+ if(has(q,'couro'))return dirty?['couro limpar','couro']:[/hidrat|ressec/.test(q)?'couro hidratar':'','couro']
+ if(/\bpneus?\b|pretinho|preteador/.test(q))return dirty&&!shine&&!has(q,'pretinho')?['pneu limpeza','pneus']:task('pneus')
+ if(/\brodas?\b/.test(q)&&!has(q,'caixa')&&focus!=='ferroso')return shine||has(q,'proteger')?task('rodasBrilho'):task('rodas')
+ if(/\b(vidros?|para brisa|parabrisa|espelhos?)\b/.test(q)){
+   if(/embac|anti fog/.test(q))return ['antiembacante','vidros']
+   if(/chuva acida|minera|marca.*agua|mancha.*agua/.test(q))return ['chuva acida','vidros']
+   if(dirty&&!/polir|polidor|adesivo/.test(q))return task('vidro')
+   return null
+ }
+ if(/\b(bancos?|estofados?|tecidos?|carpete|tapetes?)\b/.test(q))return task('banco')
+ if(has(q,'painel')||has(q,'plastico interno'))return dirty?task('painel'):['plastico interno','plasticos']
+ if(/\b(plasticos?|para choque|parachoque)\b/.test(q))return ['plastico externo','plasticos']
+ if(/\b(farol|farois)\b/.test(q))return task('farois')
+ if(/\b(ceras?|wax|carnauba)\b/.test(q)&&!/shampoo|lava autos|lavagem com cera/.test(q))return task('cera')
+ if(has(q,'piche'))return task('piche')
+ if(has(q,'graxa'))return task('gordura')
+ if(shine&&!/polir|polimento|risco|lustro/.test(q))return task('brilho')
+ if(dirty&&/\b(carro|carroceria|pintura|lataria|moto)\b/.test(q)&&(!focus||focus==='pintura escura')&&!/interior|por dentro|ar condicionado|cimento|piche|oleo|freio|radiador/.test(q))return ['','lavagem']
+ return null
+}
 export function parseRequest(text,prev={},products=[]){
- const q=normalizeQuery(text), reset=/\b(novo kit|outro kit|recomecar|nova consulta|do zero)\b/.test(q), base=reset?initialState():{...initialState(),...prev},budget=readBudget(text,base)
+ let q=conversational(normalizeQuery(text),products)
+ if(prev.subject&&/^(?:quero |pra |para )?(limpar|lavar|lubrificar|dar brilho|desengraxar|encardido|sujo|verniz|oleo)$/.test(q))q+=' '+prev.subject
+ if(['cera','brilho'].includes(prev.focus)&&/^(?:em |na |no |para |pra |de )?(spray|pasta|liquida|carnauba|carro preto)$/.test(q))q=prev.focus+' '+q
+ const reset=/\b(novo kit|outro kit|recomecar|nova consulta|do zero)\b/.test(q), base=reset?initialState():{...initialState(),...prev},budget=readBudget(text,base)
  const payment=/\b(cartao|credito|parcelado|debito|parcelas)\b/.test(q)?'card':/\b(pix|dinheiro|a vista)\b/.test(q)?'pix':base.payment
  const explicitKit=kitWords.test(q)
  const explicitCompare=/\b(comparar|compare|comparacao|diferenca|versus|vs)\b/.test(q)
@@ -135,8 +214,19 @@ export function parseRequest(text,prev={},products=[]){
  ['plastico interno','plasticos',['plastico interno','painel interno','painel do carro','limpar painel','painel sujo']]
  ]
  for(const [f,id,words] of focuses){if(any(clean,words)){focus=f;matches=[{id,score:99},...matches.filter(x=>x.id!==id)];break}}
+ const subject=clean.match(/^(?:(?:eu|quero|um|uma|para|o|a|pra|pro|produto|algo|preciso|de|meu|minha) )*(motor|corrente)(?: d[ao] (?:carro|moto))?$/)?.[1]
+ const intent=need(clean,focus)
+ if(intent){
+   focus=intent[0]
+   matches=[{id:intent[1],score:100},...(explicitKit&&has(clean,'e')?matches.filter(m=>m.id!==intent[1]&&!mechanical.has(m.id)):[])]
+ }
  let names=identify(clean.replace(/\b\d{1,2}\s*w\s*\d{2}\b/g,'').replace(/\bdot\s*[345]\b/g,''),products)
  if(has(clean,'vanilla')&&matches.some(x=>x.id==='aroma'))names=[...new Set(products.filter(p=>has(fold(p.name),'vanilla')).map(family))]
+ if(intent){
+   // Ignore incidental fragments such as "motor" in "verniz de motor".
+   const descriptors=/^(motor|correntes?|limpa|limpeza|escova|verniz|azul|paste|pasta|spray|carnauba|hidratante|para|brisa|ar|alto|brilho|desengraxante|gel|interno|externo|pretinho|preto|roxo|pneus?|vidros?|rodas?|tecido|couro|estofados?|bancos?|limpador|cera|wax|carro|moto|de|automotivo|mini|hidratacao|espuma|protege|protecao|oleo|liquida)$/
+   names=names.filter(n=>has(clean,n)||nameTokens({name:n}).some(t=>has(clean,t)&&!descriptors.test(t)))
+ }
  const brandMatches=detectBrands(clean,products)
  const anyBrand=/\b(qualquer marca|sem preferencia de marca|sem marca especifica|pode misturar marcas|todas as marcas)\b/.test(q)
  // Unknown explicit brands should ask for clarification, not silently recommend competitors.
@@ -164,7 +254,9 @@ export function parseRequest(text,prev={},products=[]){
  if(newTopic){
    state.goal=goalIds[0]||'';state.goals=goalIds
    state.names=names;state.terms=names.length||goalIds.length?[]:tokens
-   state.focus=focus;state.brands=brandMatches;state.volume=newVolume
+   state.focus=focus;state.attributes=tasks[focus]?clean.split(' ').filter(t=>/^(pasta|spray|liquida|carnauba|escova|pret[oa]|escur[ao])$/.test(t)):[];
+   if(newTopic&&!excluded.length)state.exclude=[]
+   state.brands=brandMatches;state.volume=newVolume
    state.spec=spec;state.qty=qty?Math.max(1,Math.min(99,+qty[1])):1
    if(!explicitKit&&!explicitCompare&&!detail&&!price)state.mode='recommend'
  }else{
@@ -173,6 +265,17 @@ export function parseRequest(text,prev={},products=[]){
    if(qty)state.qty=Math.max(1,Math.min(99,+qty[1]))
    if(spec)state.spec=spec
    if(explicitKit&&!state.goal&&brandMatches.length)state.names=[]
+ }
+ if(newTopic||subject){
+   state.subject=subject||''
+   state.ask=subject==='motor'?'Você quer limpar o motor por fora, dar acabamento ou procurar óleo?':subject==='corrente'?'Você quer limpar ou lubrificar a corrente?':''
+   state.chainBoth=focus==='corrente'&&/e (depois )?lubrificar|lubrificar e (limpar|lavar)/.test(clean)&&!/sem lubrificar|nao (quero )?lubrificar/.test(clean)
+   if(state.chainBoth)state.mode='kit'
+   if(focus==='motor'&&/por dentro|intern[ao]|interior/.test(clean))state.ask='A limpeza interna do motor é diferente da lavagem externa. Confirme o procedimento com um mecânico antes de escolher o produto.'
+   if(focus==='pneus'&&vehicle==='Moto')state.ask='Para pneus de moto, não indico pretinho ou produtos de brilho. Se quiser remover a sujeira, digite “limpar pneus”.'
+   if(['corrente','lubrificar'].includes(focus)&&/bicicleta|bike/.test(clean))state.ask='Não confirmei no catálogo a indicação para correntes de bicicleta. Consulte a equipe para verificar a compatibilidade.'
+   if(focus==='piche'&&vehicle==='Carro')state.ask='Não confirmei um removedor de piche para essa aplicação no carro. Consulte a equipe para verificar a superfície.'
+   if(focus==='farois'&&/amarel|restaur|polir|limpar/.test(clean))state.ask='Encontrei proteção para faróis, mas não confirmei um restaurador de lentes no catálogo. Consulte a equipe antes de comprar.'
  }
  if(anyBrand){state.brands=[];state.unknownBrand='';state.allowAccessoryBrands=false}
  if(brandMatches.length){state.brands=brandMatches;state.unknownBrand='';if(!names.length&&base.names?.length){state.names=[];state.volume=null;state.terms=[]}}
@@ -212,7 +315,7 @@ const mechanical=new Set(['oleo','freio','arrefecimento','manutencao','lubrifica
 const risky=/\b(acido|acida|desincrustante|querosene|solvente|removedor de cimento|desengraxante de chassi)\b/
 function index(p){const n=fold(p.name),c=fold(p.category),d=fold([p.description,p.usage].join(' '));return {p,n,c,d,t:n+' '+c+' '+d,v:liters(p.volume)}}
 function rank(items,state,id,opts={}){
- const g=map.get(id),focus=opts.focus??state.focus
+ const g=map.get(id),focus=opts.focus??state.focus,task=tasks[focus]
  let list=[]
  for(const x of items){
   if(state.brands?.length&&!state.brands.some(b=>has(x.n,b)))continue
@@ -223,7 +326,8 @@ function rank(items,state,id,opts={}){
   if(state.names?.length&&!opts.kit){
     if(!state.names.includes(x.n))continue
     score=100
-  }else if(g){
+  }else if(task){score=35}
+  else if(g){
     if(!g.category.some(c=>fold(c)===x.c))continue
     score=35
     if(g.focus.length){const rel=g.focus.filter(t=>has(x.n,t)||has(x.d,t)).length;if(!rel&&['lavagem','pneus','interior','brilho'].includes(id))continue;score+=rel*4}
@@ -233,7 +337,21 @@ function rank(items,state,id,opts={}){
     score=found.reduce((s,t)=>s+(has(x.n,t)?20:has(x.c,t)?10:3),0)
   }else if(state.brands?.length)score=15
   else continue
-  if(focus&&!opts.ignoreFocus&&(!state.names?.length||opts.kit)){const f=focusTerms[focus]||[];const m=f.filter(t=>has(x.n,t)||has(x.d,t)).length;if(!m)continue;score+=m*15}
+  if(task){
+    if(!task[2](x))continue
+    const attrs=state.attributes||[]
+    if(focus==='corrente'){
+      if(attrs.includes('escova')&&!has(x.n,'escova'))continue
+      if(!has(x.n,'escova'))score+=30
+    }
+    if(focus==='cera'||focus==='brilho'){
+      if(attrs.some(t=>['pasta','spray','liquida','carnauba'].includes(t)&&!has(x.t,t)))continue
+      if(/black edition|pinturas escuras/.test(x.t))score+=attrs.some(t=>/pret|escur/.test(t))?40:-30
+      if(has(x.d,'brilho'))score+=10
+      if(has(x.d,'cera'))score+=6
+    }
+  }else if(focus&&!opts.ignoreFocus&&(!state.names?.length||opts.kit)){const f=focusTerms[focus]||[];const m=f.filter(t=>has(x.n,t)||has(x.d,t)).length;if(!m)continue;score+=m*15}
+  if(state.vehicle==='Carro'&&id==='oleo'&&any(x.t,['moto','motos','motocicleta','motocicletas']))continue
   if(state.vehicle==='Moto'){
     if(id==='oleo'&&!state.names?.length&&!any(x.t,['moto','motos','motocicleta','motocicletas','2t','4t','dois tempos','quatro tempos']))continue
     if(has(x.t,'carro')&&!any(x.t,['moto','motos','motocicleta'])&&['oleo','lavagem'].includes(id))score-=15
@@ -243,7 +361,7 @@ function rank(items,state,id,opts={}){
   if(opts.safe&&risky.test(x.t))continue
   if(state.experience==='iniciante'&&risky.test(x.t)&&!state.names?.length)continue
   if(opts.role&&!opts.role(x))continue
-  const reason=opts.reason||g?.hint||'Correspondência com sua busca'
+  const reason=opts.reason||task?.[1]||g?.hint||'Correspondência com sua busca'
   list.push({...x,score,reason})
  }
  return list.sort((a,b)=>state.cheap?a.cost-b.cost||b.score-a.score:b.score-a.score||a.cost-b.cost)
@@ -289,6 +407,16 @@ function kitRoles(state){
    return fullCare
  }
  const roles=[]
+ if(tasks[state.focus]){
+   const [id,reason]=tasks[state.focus]
+   const primary=role(id,reason,x=>(!state.names.length||state.names.includes(x.n))&&(state.focus!=='corrente'||!has(x.n,'escova')||state.attributes?.includes('escova')),state.focus,8)
+   if(state.focus==='corrente')return [primary,accessory('Escova para a corrente',['escova azul para limpeza de corrente']),...(state.chainBoth?[role('lubrificantes',tasks.lubrificar[1],null,'lubrificar',6)]:[])]
+   if(state.focus==='lubrificar')return [primary]
+   const extras=ids.slice(1).flatMap(goal=>kitRoles({...state,goal,goals:[goal],focus:'',names:[]}))
+   const complements=['cera','brilho'].includes(state.focus)?[sponge,cloth,shampoo,mitt]:state.focus==='pneus'?[tireapp,cloth]:state.focus==='vidro'?[glasscloth]:[cloth]
+   return [...new Map([primary,...complements,...extras.filter(r=>r.id!==id)].map(r=>[r.reason,r])).values()]
+ }
+
  for(const id of ids){
   if(id==='lavagem'){
     if(state.vehicle==='Moto')roles.push(motorcycleWash,mitt,cloth,brush)
@@ -325,8 +453,8 @@ function meaningful(plan,state){
  const reasons=plan.rows.map(x=>x.reason)
  if(state.goal==='acessorios')return true
  if(reasons.includes(glasscloth.reason)&&!reasons.includes(glass.reason)&&state.goal!=='vidros')return false
- if(reasons.includes(tireapp.reason)&&!reasons.includes(tirefinish.reason))return false
- if(reasons.includes(sponge.reason)&&!reasons.includes(wax.reason)&&!reasons.includes(leatherHydrate.reason)&&!reasons.some(r=>/prote[cç][aã]o|revitalizar/.test(r.toLowerCase())))return false
+ if(state.focus!=='pneus'&&reasons.includes(tireapp.reason)&&!reasons.includes(tirefinish.reason))return false
+ if(!['brilho','cera'].includes(state.focus)&&reasons.includes(sponge.reason)&&!reasons.includes(wax.reason)&&!reasons.includes(leatherHydrate.reason)&&!reasons.some(r=>/prote[cç][aã]o|revitalizar/.test(r.toLowerCase())))return false
  return true
 }
 function kitItems(products,state,cents){
@@ -360,7 +488,8 @@ function selectKit(products,state,cents){
    plans=[...buckets.values()]
  }
  let valid=plans.filter(p=>meaningful(p,state)&&p.total>=min&&p.rows.length&&p.rows.some(x=>x.reason===required||state.goal==='acessorios'||!['acessorios', 'vidros'].includes(x.c)&&!/pano|aplicador|escova|flanela|luva/i.test(x.reason)))
- if(state.names?.length)valid=valid.filter(p=>p.rows.some(x=>x.reason==='Produto solicitado'))
+ if(tasks[state.focus])valid=valid.filter(p=>p.rows.some(x=>x.reason===required))
+ else if(state.names?.length)valid=valid.filter(p=>p.rows.some(x=>x.reason==='Produto solicitado'))
  if(valid.some(p=>p.rows.some(x=>x.reason===required)))valid=valid.filter(p=>p.rows.some(x=>x.reason===required))
  // Real kits use multiple distinct steps when the budget permits.
  if((state.kitCount||2)>1&&valid.some(p=>p.rows.length>=2))valid=valid.filter(p=>p.rows.length>=2)
@@ -410,7 +539,7 @@ export function kitAlternatives(products,state,cents,rows){
  return out
 }
 export function recommend(products,state,cents){
- if(state.unknownBrand)return []
+ if(state.unknownBrand||state.ask)return []
  const price=x=>cents(x)
  const cap=state.budget==null?Infinity:Math.round(state.budget*100)
  const min=state.minBudget==null?0:Math.round(state.minBudget*100)
@@ -431,3 +560,4 @@ export function caution(state){
  return ''
 }
 export function costPerLiter(p,cents){const v=liters(p.volume);return v?Math.round(cents*1000/v):null}
+
