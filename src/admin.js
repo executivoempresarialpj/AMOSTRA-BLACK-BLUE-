@@ -1,3 +1,4 @@
+import { openSite } from './site-admin.js'
 import { adminsTable, getBackend, photoBucket, productPhoto, productsTable, readProducts } from './backend.js'
 import { parseCatalogCsv, photoUrlFrom, priceFrom, skuFrom } from './import.js'
 import { photoExtensions, preparePhoto } from './photo.js'
@@ -82,6 +83,23 @@ async function refresh() {
   render()
 }
 
+function selectSection(site) {
+  element('catalog-section').hidden = site
+  element('site-section').hidden = !site
+  element('show-products').setAttribute('aria-pressed', String(!site))
+  element('show-site').setAttribute('aria-pressed', String(site))
+  status(pageStatus)
+  if (site) void openSite(backend)
+}
+
+function switchSection(site) {
+  history.replaceState(null, '', site ? '#site' : '#produtos')
+  selectSection(site)
+}
+element('show-products').onclick = () => switchSection(false)
+element('show-site').onclick = () => switchSection(true)
+element('retry-site').onclick = () => openSite(backend)
+
 async function enter(session) {
   login.hidden = !!session
   logout.hidden = !session
@@ -96,8 +114,9 @@ async function enter(session) {
     logout.hidden = true
     throw new Error(error ? 'Não foi possível verificar o acesso.' : 'Esta conta não tem acesso ao catálogo da Black Blue.')
   }
-  await refresh()
   workspace.hidden = false
+  selectSection(location.hash === '#site')
+  await refresh()
 }
 
 function releasePreview() {
@@ -226,7 +245,7 @@ if (!backend) {
     const { error } = await backend.auth.signOut({ scope: 'local' })
     if (error) return status(pageStatus, 'Não foi possível sair. Tente novamente.', true)
     status(pageStatus)
-    await enter(null)
+    location.reload()
   })
   element('create').addEventListener('click', () => openEditor())
   element('import-open').addEventListener('click', () => {

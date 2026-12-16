@@ -5,15 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#101725">
-  <title>Catálogo | Black Blue</title>
+  <title>Painel | Black Blue</title>
   <link rel="stylesheet" href="/admin/painel.css">
+  <link rel="stylesheet" href="/admin/site.css">
   <script type="module" src="/admin/painel.js"></script>
 </head>
 <body>
-  <header><a class="brand" href="/">BLACK <strong>BLUE</strong></a><a href="/">Ver vitrine ↗</a><button id="logout" hidden>Sair</button></header>
+  <header><a class="brand" href="/">BLACK <strong>BLUE</strong></a><a href="/" target="_blank" rel="noopener">Ver vitrine ↗</a><button id="logout" hidden>Sair</button></header>
   <main>
     <section id="login" class="login panel" hidden>
-      <h1>Acessar catálogo</h1>
+      <h1>Acessar painel</h1>
       <p>Entre com a conta autorizada da Black Blue.</p>
       <form id="signin">
         <label>E-mail<input name="email" type="email" autocomplete="username" required></label>
@@ -23,9 +24,14 @@
     </section>
     <p id="status" role="status" aria-live="polite">Carregando painel…</p>
     <section id="workspace" hidden>
+      <nav class="sections" aria-label="Seções do painel">
+        <button id="show-products" aria-controls="catalog-section" aria-pressed="true">Produtos</button>
+        <button id="show-site" aria-controls="site-section" aria-pressed="false">Meu site</button>
+      </nav>
+      <section id="catalog-section">
       <div class="heading">
         <div><h1>Produtos</h1><p id="summary"></p></div>
-        <div class="actions"><a href="/admin/site.html" class="site-link">Editar site ↗</a><button id="import-open">Importar planilha</button><button id="create" class="primary">Novo produto</button></div>
+        <div class="actions"><button id="import-open">Importar planilha</button><button id="create" class="primary">Novo produto</button></div>
       </div>
       <section class="panel listing" aria-label="Produtos cadastrados">
         <div class="filters">
@@ -34,6 +40,70 @@
         </div>
         <p id="empty" hidden></p>
         <ul id="products"></ul>
+      </section>
+      </section>
+      <section id="site-section" hidden>
+        <h1>Meu site</h1>
+        <p id="site-message" role="status"></p>
+        <button id="retry-site" hidden>Tentar novamente</button>
+        <form id="site-form" hidden>
+        <section class="panel site-section">
+          <h2>Identidade e contato</h2>
+          <div class="fields">
+            <label>Nome da loja<input data-scope="copy" name="businessName" value="Black Blue Produtos Automotivos" maxlength="100" required></label>
+            <label>WhatsApp com DDD<input data-scope="copy" name="whatsapp" value="5579996551400" inputmode="numeric" maxlength="20" required></label>
+            <label>Instagram<input data-scope="copy" name="instagram" value="blackblue.se" maxlength="60"></label>
+            <label>Desconto no Pix (%)<input data-scope="copy" name="pixDiscount" type="number" value="10" min="0" max="30" step="1"></label>
+            <label class="wide">Endereço<input data-scope="copy" name="address" value="Avenida Ruy de Gomes Menezes, nº 1 – Marcos Freire II, Nossa Senhora do Socorro, SE" maxlength="250"></label>
+            <label class="wide">Texto sobre a loja<textarea data-scope="copy" name="about" rows="3" maxlength="1500">Desde 2021, a Black Blue é uma loja de produtos automotivos em Nossa Senhora do Socorro, Sergipe. Você encontra no nosso catálogo produtos para limpeza e proteção, além de acessórios, óleos e fluidos.</textarea></label>
+          </div>
+        </section>
+        <section class="panel site-section">
+          <h2>Textos da capa</h2>
+          <div class="fields">
+            <label>Título principal<input data-scope="copy" name="heroTitle" value="Seu carro merece" maxlength="90"></label>
+            <label>Destaque principal<input data-scope="copy" name="heroAccent" value="cuidado de verdade" maxlength="90"></label>
+            <label>Título do vídeo<input data-scope="copy" name="heroVideoTitle" value="Limpeza que se vê" maxlength="90"></label>
+            <label>Destaque do vídeo<input data-scope="copy" name="heroVideoAccent" value="Brilho que fica" maxlength="90"></label>
+            <label>Título da segunda foto<input data-scope="copy" name="heroPhotoTitle" value="Proteção para a pintura" maxlength="90"></label>
+            <label>Destaque da segunda foto<input data-scope="copy" name="heroPhotoAccent" value="Brilho por mais tempo" maxlength="90"></label>
+          </div>
+        </section>
+        <section class="panel site-section">
+          <h2>Cores da identidade</h2>
+          <p>O padrão preto e azul da Black Blue permanece como referência.</p>
+          <div class="colors">
+            <label>Azul principal<input data-scope="appearance" type="color" name="blue" value="#166cff"></label>
+            <label>Azul claro<input data-scope="appearance" type="color" name="light" value="#68a9ff"></label>
+            <label>Fundo escuro<input data-scope="appearance" type="color" name="bg" value="#080a0e"></label>
+          </div>
+        </section>
+        <section class="panel site-section">
+          <h2>Imagens e vídeos</h2>
+          <p>Selecione um arquivo para substituir. Imagens são otimizadas antes do envio. Vídeos devem ser MP4 com até 45 MB.</p>
+          <div class="media-grid">
+            <label class="media-slot">Logotipo<input data-media="logo" type="file" accept="image/png,image/jpeg,image/webp"><span data-preview="logo"></span><span class="clear"><input type="checkbox" data-clear="logo"> Remover mídia personalizada</span></label>
+            <label class="media-slot">Capa — computador<input data-media="heroDesktop" type="file" accept="image/png,image/jpeg,image/webp"><span data-preview="heroDesktop"></span><span class="clear"><input type="checkbox" data-clear="heroDesktop"> Restaurar original</span></label>
+            <label class="media-slot">Capa — celular<input data-media="heroMobile" type="file" accept="image/png,image/jpeg,image/webp"><span data-preview="heroMobile"></span><span class="clear"><input type="checkbox" data-clear="heroMobile"> Restaurar original</span></label>
+            <label class="media-slot">Segunda foto da capa<input data-media="heroSecondary" type="file" accept="image/png,image/jpeg,image/webp"><span data-preview="heroSecondary"></span><span class="clear"><input type="checkbox" data-clear="heroSecondary"> Restaurar original</span></label>
+            <label class="media-slot">Vídeo da capa — computador<input data-media="videoDesktop" type="file" accept="video/mp4"><span data-preview="videoDesktop"></span><span class="clear"><input type="checkbox" data-clear="videoDesktop"> Restaurar original</span></label>
+            <label class="media-slot">Vídeo da capa — celular<input data-media="videoMobile" type="file" accept="video/mp4"><span data-preview="videoMobile"></span><span class="clear"><input type="checkbox" data-clear="videoMobile"> Restaurar original</span></label>
+            <label class="media-slot">Vídeo após o catálogo 1<input data-media="galleryVideoOne" type="file" accept="video/mp4"><span data-preview="galleryVideoOne"></span><span class="clear"><input type="checkbox" data-clear="galleryVideoOne"> Restaurar original</span></label>
+            <label class="media-slot">Vídeo após o catálogo 2<input data-media="galleryVideoTwo" type="file" accept="video/mp4"><span data-preview="galleryVideoTwo"></span><span class="clear"><input type="checkbox" data-clear="galleryVideoTwo"> Restaurar original</span></label>
+            <label class="media-slot">Imagem sobre a loja<input data-media="aboutImage" type="file" accept="image/png,image/jpeg,image/webp"><span data-preview="aboutImage"></span><span class="clear"><input type="checkbox" data-clear="aboutImage"> Restaurar original</span></label>
+          </div>
+          <h3>Imagens das categorias</h3>
+          <div class="media-grid">
+            <label class="media-slot">Lavagem<input data-media="category_lavagem" type="file" accept="image/png,image/jpeg,image/webp"><span data-preview="category_lavagem"></span><span class="clear"><input type="checkbox" data-clear="category_lavagem"> Restaurar original</span></label>
+            <label class="media-slot">Proteção / pintura<input data-media="category_pintura" type="file" accept="image/png,image/jpeg,image/webp"><span data-preview="category_pintura"></span><span class="clear"><input type="checkbox" data-clear="category_pintura"> Restaurar original</span></label>
+            <label class="media-slot">Interior<input data-media="category_interior" type="file" accept="image/png,image/jpeg,image/webp"><span data-preview="category_interior"></span><span class="clear"><input type="checkbox" data-clear="category_interior"> Restaurar original</span></label>
+            <label class="media-slot">Pneus<input data-media="category_pneus" type="file" accept="image/png,image/jpeg,image/webp"><span data-preview="category_pneus"></span><span class="clear"><input type="checkbox" data-clear="category_pneus"> Restaurar original</span></label>
+            <label class="media-slot">Vidros<input data-media="category_vidros" type="file" accept="image/png,image/jpeg,image/webp"><span data-preview="category_vidros"></span><span class="clear"><input type="checkbox" data-clear="category_vidros"> Restaurar original</span></label>
+            <label class="media-slot">Plásticos<input data-media="category_plasticos" type="file" accept="image/png,image/jpeg,image/webp"><span data-preview="category_plasticos"></span><span class="clear"><input type="checkbox" data-clear="category_plasticos"> Restaurar original</span></label>
+          </div>
+        </section>
+        <div class="sticky-actions"><p id="save-status" role="status" aria-live="polite"></p><button class="primary" id="save" type="submit">Publicar alterações</button></div>
+      </form>
       </section>
     </section>
   </main>

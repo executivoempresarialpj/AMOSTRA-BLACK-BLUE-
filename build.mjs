@@ -8,7 +8,7 @@ if (env.filter(name => process.env[name]).length === 1) throw new Error('Configu
 await mkdir('dist/admin', { recursive: true })
 await Promise.all([
   build({
-    entryPoints: { 'admin/painel': 'src/admin.js', 'admin/site': 'src/site-admin.js', catalogo: 'src/catalog.js', site: 'src/site.js' },
+    entryPoints: { 'admin/painel': 'src/admin.js', catalogo: 'src/catalog.js', site: 'src/site.js' },
     bundle: true,
     minify: true,
     format: 'esm',

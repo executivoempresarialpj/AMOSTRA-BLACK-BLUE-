@@ -1,11 +1,9 @@
-import { adminsTable, getBackend } from './backend.js'
-
-const backend = getBackend({ admin: true })
+let backend
 const table = 'black_blue_site_settings'
 const bucket = 'black-blue-site-media'
 const $ = id => document.getElementById(id)
 const form = $('site-form')
-const message = $('status')
+const message = $('site-message')
 const submitMessage = $('save-status')
 const imageSlots = new Set(['logo','heroDesktop','heroMobile','heroSecondary','aboutImage','category_lavagem','category_pintura','category_interior','category_pneus','category_vidros','category_plasticos'])
 let content = { copy: {}, appearance: {}, media: {} }
@@ -36,26 +34,25 @@ function fill() {
   }
   for (const el of form.querySelectorAll('[data-media]')) preview(el.dataset.media, content.media?.[el.dataset.media])
 }
-async function enter(session) {
-  if (!session) {
-    authorized = false
-    $('workspace').hidden = true
-    $('login').hidden = false
-    $('logout').hidden = true
+let loading = false
+export async function openSite(client) {
+  if (authorized || loading) return
+  backend = client
+  loading = true
+  $('retry-site').hidden = true
+  status('Carregando configurações…')
+  try {
+    const { data, error } = await backend.from(table).select('content').eq('id',1).single()
+    if (error) throw error
+    content = { copy: data.content?.copy || {}, appearance: data.content?.appearance || {}, media: data.content?.media || {} }
+    fill()
+    authorized = true
+    form.hidden = false
     status('')
-    return
-  }
-  const { data: permission, error: permissionError } = await backend.from(adminsTable).select('user_id').eq('user_id',session.user.id).maybeSingle()
-  if (permissionError || !permission) throw new Error('Esta conta não tem permissão para editar a Black Blue.')
-  const { data, error } = await backend.from(table).select('content').eq('id',1).single()
-  if (error) throw new Error('Não foi possível abrir as configurações do site.')
-  content = { copy: data.content?.copy || {}, appearance: data.content?.appearance || {}, media: data.content?.media || {} }
-  authorized = true
-  $('workspace').hidden = false
-  $('login').hidden = true
-  $('logout').hidden = false
-  status('')
-  fill()
+  } catch {
+    status('Não foi possível abrir as configurações do site.', true)
+    $('retry-site').hidden = false
+  } finally { loading = false }
 }
 async function optimizeImage(file,slot) {
   if (file.size > 40 * 1024 * 1024) throw new Error('Envie imagens de até 40 MB.')
@@ -128,26 +125,7 @@ async function save(event) {
     status(err.message || 'Falha ao publicar.',true,submitMessage)
   } finally { $('save').disabled = false }
 }
-if (!backend) {
-  status('O editor não está conectado ao Supabase.',true)
-} else {
-  backend.auth.getSession().then(({data}) => enter(data.session)).catch(err=>status(err.message,true))
-  $('signin').addEventListener('submit',async event=>{
-    event.preventDefault()
-    const button=event.currentTarget.querySelector('button')
-    button.disabled=true
-    try {
-      const values=new FormData(event.currentTarget)
-      const {data,error}=await backend.auth.signInWithPassword({email:String(values.get('email')).trim(),password:String(values.get('password'))})
-      if (error) throw new Error('Confira e-mail e senha.')
-      await enter(data.session)
-    } catch(err) { status(err.message,true) }
-    finally {button.disabled=false}
-  })
-  $('logout').addEventListener('click',async ()=>{
-    await backend.auth.signOut({scope:'local'})
-    await enter(null)
-  })
+{
   form.addEventListener('submit',save)
   for (const input of form.querySelectorAll('[data-media]')) {
     input.addEventListener('change',()=>{
