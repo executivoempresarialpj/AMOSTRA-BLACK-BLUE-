@@ -1,6 +1,7 @@
 import { env } from '@huggingface/transformers'
 import { removeBackground } from '@bg0/browser'
 import { webp } from './webp.js'
+import {fastCutout} from './fast-cutout.js'
 
 // Inference, image decoding, resizing and encoding all run outside the UI thread.
 const size=1024
@@ -64,7 +65,7 @@ export async function frameCutout(cutout) {
 
 
 self.onmessage=async ({data})=>{
-  const {id,file}=data
+  const {id,file,mode}=data
   let previousProgress=''
   const progress=(stage,percent,message)=>{
     const key=stage+':'+percent
@@ -76,6 +77,17 @@ self.onmessage=async ({data})=>{
     if(typeof OffscreenCanvas==='undefined')throw new Error('Este navegador não oferece processamento de imagem em segundo plano. Atualize o navegador.')
     progress('preparing',1,'Preparando foto…')
     const input=await resizeInput(file)
+    let cutout
+    if(mode!=='quality'){
+      try{
+        cutout=await fastCutout(input,progress)
+        const blob=await frameCutout(cutout)
+        self.postMessage({id,type:'done',blob})
+        return
+      }catch{
+        progress('preparing',4,'Recorte detalhado necessário. Preparando IA…')
+      }
+    }
     const result=await removeBackground(input,{
       quality:'quality',
       onProgress:({stage,progress:p})=>{

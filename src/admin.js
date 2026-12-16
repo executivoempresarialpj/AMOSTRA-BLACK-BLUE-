@@ -66,19 +66,6 @@ function render(reset=false){
   const fragment=document.createDocumentFragment()
   for(const product of visible){
     const row=document.createElement('li')
-    const thumbnail=document.createElement('div')
-    thumbnail.className='product-thumb'
-    thumbnail.setAttribute('aria-hidden','true')
-    const src=productPhoto(backend,product)
-    if(src){
-      const image=document.createElement('img')
-      image.alt=''
-      image.loading='lazy'
-      image.decoding='async'
-      image.src=src
-      image.addEventListener('error',()=>{image.remove();thumbnail.textContent='Sem foto'},{once:true})
-      thumbnail.append(image)
-    }else thumbnail.textContent='Sem foto'
     const info=document.createElement('div')
     info.className='product-info'
     const title=document.createElement('strong')
@@ -98,7 +85,7 @@ function render(reset=false){
     edit.textContent='Editar'
     edit.setAttribute('aria-label','Editar '+product.name+' ('+product.sku+')')
     edit.addEventListener('click',()=>openEditor(product))
-    row.append(thumbnail,info,value,edit)
+    row.append(info,value,edit)
     fragment.append(row)
   }
   element('products').replaceChildren(fragment)
@@ -185,6 +172,7 @@ let selectedFile, processedPhoto, photoController, photoTimer
 let photoStage='',photoPercent=0
 const photoProgress=element('photo-progress')
 const cancelPhoto=element('cancel-photo')
+const refinePhoto=element('refine-photo')
 function stopPhoto(){
   photoController?.abort()
   photoController=null
@@ -207,11 +195,13 @@ function progressPhoto(data){
 }
 
 const photoStatus = element('photo-status')
-async function processSelection() {
+async function processSelection(mode = 'fast') {
   stopPhoto()
   const fields = productForm.elements
   const file = selectedFile = fields.photo.files[0]
-  processedPhoto = null
+  const previous=mode==='quality'&&file ? processedPhoto : null
+  processedPhoto=previous
+  refinePhoto.hidden=true
   const button = productForm.querySelector('button.primary')
   button.disabled = !!file
   status(photoStatus)
@@ -226,13 +216,21 @@ async function processSelection() {
   try {
     const result = await preparePhoto(file, data => {
       if (file === selectedFile && !controller.signal.aborted) progressPhoto(data)
-    }, {signal:controller.signal})
+    }, {signal:controller.signal,mode})
     if (photoController !== controller || file !== selectedFile) return
     processedPhoto = result
     updatePhotoPreview()
+    refinePhoto.hidden=mode==='quality'
     status(photoStatus, 'Fundo removido. Confira o recorte antes de salvar.')
   } catch (err) {
     if (photoController !== controller || file !== selectedFile) return
+    if(previous){
+      processedPhoto=previous
+      refinePhoto.hidden=false
+      updatePhotoPreview()
+      status(photoStatus, 'Recorte rápido mantido. Você pode salvar ou tentar refinar novamente.',err.name!=='AbortError')
+      return
+    }
     fields.photo.value = ''
     selectedFile = null
     updatePhotoPreview()
@@ -275,6 +273,7 @@ function openEditor(product = null) {
   editing = product
   productForm.reset()
   selectedFile = processedPhoto = null
+  refinePhoto.hidden=true
   status(photoStatus)
   productForm.querySelector('button.primary').disabled = false
   status(productForm.querySelector('.dialog-status'))
@@ -392,7 +391,8 @@ if (!backend) {
       if (editor.open && product === editing) status(photoStatus, 'Envie novamente a foto original para corrigir o padrão.', true)
     } finally { btn.disabled = false }
   })
-  productForm.elements.photo.addEventListener('change', processSelection)
+  productForm.elements.photo.addEventListener('change',()=>processSelection())
+  refinePhoto.addEventListener('click',()=>processSelection('quality'))
   for (const field of ['photo_url', 'remove_photo']) {
     productForm.elements.namedItem(field).addEventListener('change', updatePhotoPreview)
   }

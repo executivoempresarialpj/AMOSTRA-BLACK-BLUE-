@@ -1,5 +1,7 @@
 import { copyFile, cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { build } from 'esbuild'
+import {createHash} from 'node:crypto'
+import {fastModelUrl,fastModelHash} from './src/fast-model.js'
 
 // bg0 0.1.1 uses DOM canvases in only its mask export. Adapt that function
 // at build time so the pinned library can run safely inside the dedicated worker.
@@ -18,7 +20,20 @@ const define = Object.fromEntries(env.map(name => ['process.env.' + name, JSON.s
 if (env.filter(name => process.env[name]).length === 1) throw new Error('Configure a URL e a chave publicável do Supabase juntas.')
 
 await mkdir('dist/admin/ort', { recursive: true })
+await mkdir('dist/admin/models', { recursive: true })
+async function stageFastModel(){
+  try{
+    const response=await fetch(fastModelUrl,{signal:AbortSignal.timeout(45000)})
+    if(!response.ok)throw new Error('HTTP '+response.status)
+    const data=Buffer.from(await response.arrayBuffer())
+    if(createHash('sha256').update(data).digest('hex')!==fastModelHash)throw new Error('Hash inválido')
+    await writeFile('dist/admin/models/u2netp.onnx',data)
+  }catch(error){
+    console.warn('O modelo rápido será baixado diretamente pelo navegador:',error.message)
+  }
+}
 await Promise.all([
+  stageFastModel(),
   build({
     entryPoints: { 'admin/painel': 'src/admin.js', 'admin/photo-worker': 'src/photo-worker.js', catalogo: 'src/catalog.js', site: 'src/site.js' },
     bundle: true,

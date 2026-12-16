@@ -123,9 +123,9 @@
         <label class="wide">Descrição<textarea name="description" maxlength="3000" rows="3"></textarea></label>
         <label class="wide">Modo de uso<textarea name="usage" maxlength="3000" rows="2"></textarea></label>
         <label class="wide">Foto do produto<input name="photo" type="file" accept="image/*"></label>
-        <p class="wide">O fundo é removido automaticamente em fotos enviadas. Na primeira vez, prefira Wi-Fi para baixar a IA.</p>
+        <p class="wide">A IA remove o fundo ao selecionar a foto. Se necessário, refine os contornos depois de conferir a prévia.</p>
         <button class="wide" type="button" id="reprocess-photo" hidden>Corrigir fundo da foto atual</button>
-        <div class="wide photo-progress-panel"><p role="status" id="photo-status" hidden></p><progress id="photo-progress" max="100" value="0" aria-label="Progresso da remoção de fundo" hidden></progress><button type="button" id="cancel-photo" hidden>Cancelar remoção de fundo</button></div>
+        <div class="wide photo-progress-panel"><p role="status" id="photo-status" hidden></p><progress id="photo-progress" max="100" value="0" aria-label="Progresso da remoção de fundo" hidden></progress><button type="button" id="cancel-photo" hidden>Cancelar remoção de fundo</button><button type="button" id="refine-photo" hidden>Refinar recorte (opcional)</button></div>
         <figure id="photo-preview-frame" class="photo-preview wide" hidden>
           <img id="photo-preview" alt="Foto do produto">
           <figcaption>Prévia da vitrine</figcaption>
