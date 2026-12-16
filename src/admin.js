@@ -2,6 +2,7 @@ import { openSite } from './site-admin.js'
 import { adminsTable, getBackend, photoBucket, productPhoto, productsTable, readProducts } from './backend.js'
 import { parseCatalogCsv, photoUrlFrom, priceFrom, skuFrom } from './import.js'
 import { photoExtensions, preparePhoto } from './photo.js'
+import { indexProducts, searchProducts } from './product-search.js'
 
 const element = id => document.getElementById(id)
 const backend = getBackend({ admin: true })
@@ -37,49 +38,88 @@ async function submit(form, action, target = form.querySelector('.dialog-status'
   }
 }
 
-function normalize(value) {
-  return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+const perPage=24
+let productIndex=[],currentPage=1,matches=[]
+let searchFrame=0
+function refreshCategories(){
+  const categories=[...new Set(products.map(p=>p.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'))
+  const select=element('filter-category')
+  const previous=select.value
+  select.replaceChildren(new Option('Todas as categorias',''),...categories.map(category=>new Option(category,category)))
+  select.value=categories.includes(previous)?previous:''
+  element('categories').replaceChildren(...categories.map(category=>new Option(category,category)))
 }
-
-function render() {
-  const filter = element('visibility').value
-  const query = normalize(element('search').value.trim())
-  const matches = products.filter(product => {
-    if (filter && product.published !== (filter === 'published')) return false
-    return normalize([product.sku, product.name, product.category, product.volume].join(' ')).includes(query)
-  })
-  element('summary').textContent = products.length + ' cadastrados · ' + products.filter(product => product.published).length + ' na vitrine'
-  element('categories').replaceChildren(...[...new Set(products.map(product => product.category))].sort().map(category => {
-    const option = document.createElement('option')
-    option.value = category
-    return option
-  }))
-  const empty = element('empty')
-  empty.hidden = !!matches.length
-  empty.textContent = products.length ? 'Nenhum produto corresponde à busca.' : 'Cadastre um produto ou importe sua planilha.'
-  element('products').replaceChildren(...matches.map(product => {
-    const row = document.createElement('li')
-    const info = document.createElement('div')
-    const title = document.createElement('strong')
-    title.textContent = product.name
-    const meta = document.createElement('span')
-    meta.className = 'meta'
-    meta.textContent = [product.sku, product.category, product.volume, product.published ? 'Na vitrine' : 'Oculto'].filter(Boolean).join(' · ')
-    info.append(title, meta)
-    const value = document.createElement('span')
-    value.className = 'price'
-    value.textContent = price.format(product.price_cents / 100)
-    const edit = document.createElement('button')
-    edit.textContent = 'Editar'
-    edit.setAttribute('aria-label', 'Editar ' + product.name + ' (' + product.sku + ')')
-    edit.addEventListener('click', () => openEditor(product))
-    row.append(info, value, edit)
-    return row
-  }))
+function render(reset=false){
+  if(reset)currentPage=1
+  matches=searchProducts(productIndex,{query:element('search').value,category:element('filter-category').value,visibility:element('visibility').value})
+  const totalPages=Math.max(1,Math.ceil(matches.length/perPage))
+  currentPage=Math.max(1,Math.min(currentPage,totalPages))
+  const offset=(currentPage-1)*perPage
+  const visible=matches.slice(offset,offset+perPage)
+  element('summary').textContent=products.length+' cadastrados · '+products.filter(p=>p.published).length+' na vitrine'
+  element('result-count').textContent=matches.length+' '+(matches.length===1?'produto encontrado':'produtos encontrados')
+  element('clear-search').hidden=!element('search').value
+  element('reset-filters').hidden=!element('search').value&&!element('filter-category').value&&!element('visibility').value
+  const empty=element('empty')
+  empty.hidden=!!matches.length
+  empty.textContent=products.length?'Nenhum produto encontrado. Tente outro termo ou limpe os filtros.':'Cadastre um produto ou importe sua planilha.'
+  const fragment=document.createDocumentFragment()
+  for(const product of visible){
+    const row=document.createElement('li')
+    const thumbnail=document.createElement('div')
+    thumbnail.className='product-thumb'
+    thumbnail.setAttribute('aria-hidden','true')
+    const src=productPhoto(backend,product)
+    if(src){
+      const image=document.createElement('img')
+      image.alt=''
+      image.loading='lazy'
+      image.decoding='async'
+      image.src=src
+      image.addEventListener('error',()=>{image.remove();thumbnail.textContent='Sem foto'},{once:true})
+      thumbnail.append(image)
+    }else thumbnail.textContent='Sem foto'
+    const info=document.createElement('div')
+    info.className='product-info'
+    const title=document.createElement('strong')
+    title.textContent=product.name
+    const meta=document.createElement('span')
+    meta.className='meta'
+    meta.textContent=[product.sku?'Cód. '+product.sku:'',product.category,product.volume].filter(Boolean).join(' · ')
+    const tag=document.createElement('span')
+    tag.className='product-tag '+(product.published?'visible-tag':'')
+    tag.textContent=product.published?'Na vitrine':'Oculto'
+    info.append(title,meta,tag)
+    const value=document.createElement('span')
+    value.className='price'
+    value.textContent=price.format(product.price_cents/100)
+    const edit=document.createElement('button')
+    edit.className='edit-product'
+    edit.textContent='Editar'
+    edit.setAttribute('aria-label','Editar '+product.name+' ('+product.sku+')')
+    edit.addEventListener('click',()=>openEditor(product))
+    row.append(thumbnail,info,value,edit)
+    fragment.append(row)
+  }
+  element('products').replaceChildren(fragment)
+  element('pagination').hidden=totalPages<=1
+  element('page-label').textContent=currentPage+' de '+totalPages
+  element('page-prev').disabled=currentPage===1
+  element('page-next').disabled=currentPage===totalPages
 }
-
-async function refresh() {
-  products = await readProducts(backend)
+function scheduleSearch(){
+  cancelAnimationFrame(searchFrame)
+  searchFrame=requestAnimationFrame(()=>render(true))
+}
+function goPage(delta){
+  currentPage+=delta
+  render()
+  element('result-count').scrollIntoView({block:'nearest',behavior:'smooth'})
+}
+async function refresh(){
+  products=await readProducts(backend)
+  productIndex=indexProducts(products)
+  refreshCategories()
   render()
 }
 
@@ -92,9 +132,15 @@ function selectSection(site) {
   if (site) void openSite(backend)
 }
 
+const sectionScroll={products:0,site:0}
 function switchSection(site) {
+  const current=element('site-section').hidden?'products':'site'
+  const target=site?'site':'products'
+  if(current===target){window.scrollTo({top:0,behavior:'smooth'});return}
+  sectionScroll[current]=window.scrollY
   history.replaceState(null, '', site ? '#site' : '#produtos')
   selectSection(site)
+  requestAnimationFrame(()=>window.scrollTo({top:sectionScroll[target],behavior:'instant'}))
 }
 element('show-products').onclick = () => switchSection(false)
 element('show-site').onclick = () => switchSection(true)
@@ -135,9 +181,34 @@ function updatePhotoFraming() {
     : 'center'
 }
 
-let selectedFile, processedPhoto
+let selectedFile, processedPhoto, photoController, photoTimer
+let photoStage='',photoPercent=0
+const photoProgress=element('photo-progress')
+const cancelPhoto=element('cancel-photo')
+function stopPhoto(){
+  photoController?.abort()
+  photoController=null
+  clearInterval(photoTimer)
+  photoProgress.hidden=true
+  cancelPhoto.hidden=true
+}
+function beginProgress(){
+  photoStage='Preparando a foto…';photoPercent=0
+  const start=Date.now()
+  photoProgress.value=0;photoProgress.hidden=false;cancelPhoto.hidden=false
+  const update=()=>status(photoStatus,photoStage+' '+Math.floor((Date.now()-start)/1000)+'s'+(photoPercent?' · '+photoPercent+'%':''))
+  update();photoTimer=setInterval(update,1000)
+}
+function progressPhoto(data){
+  photoStage=data.message
+  photoPercent=data.percent
+  photoProgress.value=data.percent
+  status(photoStatus,data.message+' '+data.percent+'%')
+}
+
 const photoStatus = element('photo-status')
 async function processSelection() {
+  stopPhoto()
   const fields = productForm.elements
   const file = selectedFile = fields.photo.files[0]
   processedPhoto = null
@@ -149,22 +220,28 @@ async function processSelection() {
   fields.photo_fit.value = 'contain'
   fields.remove_photo.checked = false
   updatePhotoFraming()
+  const controller=new AbortController()
+  photoController=controller
+  beginProgress()
   try {
-    const result = await preparePhoto(file, msg => {
-      if (file === selectedFile) status(photoStatus, msg)
-    })
-    if (file !== selectedFile) return
+    const result = await preparePhoto(file, data => {
+      if (file === selectedFile && !controller.signal.aborted) progressPhoto(data)
+    }, {signal:controller.signal})
+    if (photoController !== controller || file !== selectedFile) return
     processedPhoto = result
     updatePhotoPreview()
     status(photoStatus, 'Fundo removido. Confira o recorte antes de salvar.')
   } catch (err) {
-    if (file !== selectedFile) return
+    if (photoController !== controller || file !== selectedFile) return
     fields.photo.value = ''
     selectedFile = null
     updatePhotoPreview()
-    status(photoStatus, err.message + ' A foto anterior foi mantida.', true)
+    status(photoStatus, err.name==='AbortError'?'Processamento cancelado. A foto anterior foi mantida.':err.message+' A foto anterior foi mantida.',err.name!=='AbortError')
   } finally {
-    if (selectedFile === file || !selectedFile) button.disabled = false
+    if(photoController===controller){
+      stopPhoto()
+      button.disabled=false
+    }
   }
 }
 
@@ -194,6 +271,7 @@ function updatePhotoPreview() {
 }
 
 function openEditor(product = null) {
+  stopPhoto()
   editing = product
   productForm.reset()
   selectedFile = processedPhoto = null
@@ -287,8 +365,14 @@ if (!backend) {
     status(importForm.querySelector('.dialog-status'))
     importer.showModal()
   })
-  element('search').addEventListener('input', render)
-  element('visibility').addEventListener('change', render)
+  element('search').addEventListener('input',scheduleSearch)
+  element('visibility').addEventListener('change',scheduleSearch)
+  element('filter-category').addEventListener('change',scheduleSearch)
+  element('clear-search').addEventListener('click',()=>{element('search').value='';render(true);element('search').focus()})
+  element('reset-filters').addEventListener('click',()=>{element('search').value='';element('filter-category').value='';element('visibility').value='';render(true)})
+  element('page-prev').addEventListener('click',()=>goPage(-1))
+  element('page-next').addEventListener('click',()=>goPage(1))
+  cancelPhoto.addEventListener('click',()=>photoController?.abort())
   for (const close of document.querySelectorAll('[data-close]')) close.addEventListener('click', () => close.closest('dialog').close())
   element('reprocess-photo').addEventListener('click', async () => {
     const product = editing
@@ -318,7 +402,7 @@ if (!backend) {
   element('photo-preview').addEventListener('error', () => {
     element('photo-preview-frame').hidden = true
   })
-  editor.addEventListener('close', () => { selectedFile = processedPhoto = null; releasePreview() })
+  editor.addEventListener('close', () => { stopPhoto(); selectedFile = processedPhoto = null; releasePreview() })
   productForm.addEventListener('submit', event => {
     event.preventDefault()
     void submit(productForm, saveProduct)

@@ -95,3 +95,84 @@ dialog .actions { justify-content: flex-end; }
 /* Match the real catalog scene in the photo preview. */
 .photo-preview img {height:230px;padding:9px;background:linear-gradient(115deg,transparent 9%,#0772ff45 12%,#459fffaa 12.3%,#005aff36 12.7%,transparent 16%),linear-gradient(-65deg,transparent 9%,#0772ff40 11.6%,#459fffaa 12%,#005aff36 12.35%,transparent 16%),radial-gradient(ellipse at 50% 95%,#0f438e72,transparent 55%),linear-gradient(180deg,#040506 40%,#051026 83%,#01050f);filter:none;}
 .photo-preview img[data-fit="cover"]{padding:0;}
+
+/* Catalog controls remain compact and searchable on desktop and mobile. */
+.listing .filters{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,.8fr);align-items:end}
+.search-field{display:flex;position:relative;min-width:0}
+.search-field input{width:100%;padding-right:43px;font-size:16px}
+.search-field input::-webkit-search-cancel-button{display:none}
+#clear-search{position:absolute;right:4px;top:4px;min-height:35px;width:35px;padding:0;background:transparent;border-color:transparent;font-size:1.35rem;color:var(--muted)}
+.result-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;min-height:42px}
+#result-count{margin:0;font-weight:650;font-size:.9rem}
+#reset-filters{min-height:36px;padding:6px 10px;font-size:.85rem}
+#products{margin-top:4px}
+#products li{grid-template-columns:58px minmax(0,1fr) auto auto;gap:12px;padding:13px 0}
+.product-thumb{width:58px;height:64px;border-radius:9px;border:1px solid #30405b;background:radial-gradient(ellipse at 50% 95%,#123974,#080e18);display:grid;place-items:center;color:#a4b3c7;font-size:.63rem;text-align:center;overflow:hidden}
+.product-thumb img{width:100%;height:100%;object-fit:contain;padding:4px}
+.product-info{min-width:0}
+.product-info strong{font-size:1rem;line-height:1.3;overflow-wrap:anywhere}
+.product-info .meta{font-size:.77rem;margin-top:4px}
+.product-tag{display:inline-flex;margin-top:5px;padding:1px 7px;border:1px solid #43516a;border-radius:7px;font-size:.69rem;color:#b1c2da}
+.product-tag.visible-tag{color:#83ddad;border-color:#285d4b;background:#15362c}
+#products .price{font-weight:700;white-space:nowrap}
+.edit-product{min-width:75px}
+.pagination{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:13px;border-top:1px solid var(--line);padding-top:12px}
+.pagination button{font-size:.88rem}
+#page-label{color:var(--muted);font-size:.85rem}
+.photo-progress-panel:empty{display:none}
+.photo-progress-panel p{margin:0 0 7px}
+#photo-progress{width:100%;height:10px;accent-color:#83bbff;display:block;margin:8px 0 12px}
+#cancel-photo{min-height:38px;font-size:.85rem}
+@media(max-width:700px){
+  .listing .filters{grid-template-columns:1fr 1fr}
+  .search-label{grid-column:1/-1}
+  .listing select{width:100%;font-size:14px}
+  #products li{grid-template-columns:50px minmax(0,1fr) auto;gap:8px}
+  .product-thumb{width:50px;height:60px;grid-column:1;grid-row:1/3}
+  .product-info{grid-column:2/4;grid-row:1}
+  #products .price{grid-column:2;grid-row:2}
+  #products .edit-product{grid-column:3;grid-row:2;min-height:36px;padding:5px 12px;min-width:62px}
+  .product-info strong{font-size:.95rem}
+  .pagination button{padding:8px;font-size:.8rem}
+}
+
+.sections button{display:flex;align-items:center;justify-content:center;gap:8px}
+.sections svg{flex:none}
+#product-form .editor-footer{position:sticky;bottom:0;z-index:5;padding:12px 0 3px;background:#121c2e;border-top:1px solid var(--line);margin-top:14px}
+#product-form .editor-footer .dialog-status:empty{display:none}
+#product-form .editor-footer .dialog-status{margin:0 0 8px}
+#product-form>.heading{position:sticky;top:0;z-index:6;background:#121c2e;padding:10px 0;border-bottom:1px solid var(--line)}
+.photo-progress-panel:has(p[hidden]):has(progress[hidden]):has(button[hidden]){display:none}
+@media(max-width:700px){
+  :root{--mobile-nav-height:calc(68px + env(safe-area-inset-bottom,0px))}
+  body:has(#workspace:not([hidden])) main{padding-bottom:var(--mobile-nav-height);margin-bottom:18px}
+  header{padding:12px max(12px,env(safe-area-inset-left,0px));gap:10px}
+  header .brand{font-size:.94rem}
+  header>a:not(.brand){font-size:.83rem}
+  header #logout{font-size:.8rem;min-height:36px;padding:6px 10px}
+  main{width:calc(100% - 24px);margin-top:16px}
+  .sections{position:fixed;bottom:0;left:0;right:0;width:100%;border-radius:16px 16px 0 0;border-width:1px 0 0;padding:5px 12px calc(5px + env(safe-area-inset-bottom,0px));margin:0;z-index:20;background:#101725f5;backdrop-filter:blur(18px);box-shadow:0 -6px 30px #0005;gap:8px}
+  .sections button{flex-direction:column;gap:3px;min-height:57px;font-size:.8rem;border-radius:11px;padding:6px}
+  .sections button svg{width:21px;height:21px}
+  .sections button[aria-pressed=true]{color:#c5e1ff;background:#1b3351;border-color:#31577e}
+  #catalog-section>.heading{gap:9px;margin-bottom:14px}
+  #catalog-section>.heading h1{margin-bottom:4px}
+  #catalog-section>.heading #summary{margin-bottom:0;font-size:.84rem}
+  #catalog-section>.heading .actions{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  #catalog-section>.heading .actions button{width:100%;font-size:.87rem;min-height:44px}
+  .listing{padding:12px}
+  .listing .filters{gap:9px}
+  #site-form .sticky-actions{bottom:calc(var(--mobile-nav-height) + 5px)}
+  #editor{width:100%;max-width:none;height:100dvh;max-height:100dvh;margin:0;inset:0;border-radius:0;border:0;padding:0 14px;overflow:auto;overscroll-behavior:contain}
+  #product-form{min-height:100%;display:flex;flex-direction:column}
+  #product-form>.heading{padding-top:max(12px,env(safe-area-inset-top,0px));margin-bottom:12px}
+  #product-form .fields{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+  #product-form input:not([type=checkbox]),#product-form textarea,#product-form select{font-size:16px;width:100%}
+  #product-form .editor-footer{padding-bottom:max(12px,env(safe-area-inset-bottom,0px));margin-top:auto;padding-top:15px}
+  #product-form .editor-footer .actions{display:grid;grid-template-columns:1fr 1.65fr;gap:9px}
+  #product-form .editor-footer button{min-height:48px;width:100%}
+  #product-form .fields{padding-bottom:18px}
+  #product-form .photo-preview{width:min(100%,260px);justify-self:center}
+  #product-form .fields label{min-width:0}
+}
+@media(prefers-reduced-motion:reduce){.sections button{transition:none}}
