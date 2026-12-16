@@ -1,4 +1,4 @@
-import {goals as guideGoals, parseRequest, recommend} from './consultor.js'
+import {goals as guideGoals, parseRequest, recommend, initialState, caution, costPerLiter, kitStepCount} from './consultor.js'
 const $ = selector => document.querySelector(selector)
 const $$ = selector => [...document.querySelectorAll(selector)]
 const panel = $('#panel')
@@ -685,76 +685,105 @@ function guide(showAll){
   openPanel(showAll?'Todas As Categorias':'Ajuda Na Escolha',`<div class="stack"><div>${rows}</div>
     <button data-category="" class="primary">Ver todos os produtos</button>${contact()}</div>`)
 }
-let advisor = {goal:'',mode:'recommend',budget:null,terms:[],vehicle:'',cheap:false}
-let advisorQuestion='', advisorActive=false, advisorFeedback=''
-const advisorNew=()=>({goal:'',mode:'recommend',budget:null,terms:[],vehicle:'',cheap:false})
-function advisorTotal(list){return list.reduce((sum,{p})=>sum+prices(p).pix,0)}
+let advisor=initialState(), advisorQuestion='', advisorActive=false, advisorFeedback='', advisorHistory=[]
+const advisorNew=initialState
+const advisorCost=p=>prices(p)[advisor.payment]
+function advisorRows(){return recommend(products,advisor,advisorCost)}
+function advisorTotal(list,method){return list.reduce((sum,{p,qty=1})=>sum+prices(p,qty)[method],0)}
+function advisorPrice(p,qty=1){
+  const v=prices(p,qty)
+  return `<div class="advisor-money"><span class="advisor-price">${reais(v.pix)} <small>no Pix</small></span><span class="advisor-card-price">${reais(v.card)} <small>no cartão</small></span></div>`
+}
 function renderAdvisor(){
   const active=guideGoals.find(g=>g.id===advisor.goal)
-  const rows=advisorActive?recommend(products,advisor,p=>prices(p).pix):[]
-  const isKit=advisor.mode==='kit'
-  const compare=advisor.mode==='compare'
-  const text=advisorActive
-    ? rows.length?isKit?'Separei uma seleção de produtos complementares para você.':compare?'Veja as diferenças entre as opções encontradas.':'Encontrei estas opções no catálogo da Black Blue.'
-      :'Não encontrei produtos compatíveis com essa busca e orçamento. Experimente mudar a necessidade ou ampliar o valor.'
-    :'Olá! O que você quer cuidar no seu veículo hoje? Escolha uma opção ou escreva do seu jeito.'
+  const rows=advisorActive?advisorRows():[]
+  const isKit=advisor.mode==='kit',compare=advisor.mode==='compare',detailMode=advisor.mode==='detail',priceMode=advisor.mode==='price'
+  const method=advisor.payment==='card'?'cartão':'Pix'
+  const total=advisorTotal(rows,advisor.payment)
+  const budget=advisor.budget!=null?Math.round(advisor.budget*100):null
+  const budgetLabel=budget==null?'Sem limite':(advisor.minBudget!=null?reais(advisor.minBudget*100)+' a ':'Até ')+reais(budget)
+  const savings=advisorTotal(rows,'card')-advisorTotal(rows,'pix')
+  const cautionText=caution(advisor)
+  const lowest=rows.length?Math.min(...rows.map(({p,qty=1})=>prices(p,qty)[advisor.payment])):null
+  const text=!advisorActive?'Olá! Sou o consultor da Black Blue. Me conte o que você precisa fazer no seu veículo ou qual produto procura. Posso montar um kit, comparar e calcular os preços.':
+    advisor.unknown?'Para fazer uma boa recomendação, me diga o que deseja limpar, proteger ou comprar. Também pode informar o nome do produto.':
+    !rows.length?'Não encontrei uma opção que atenda todos os critérios no catálogo. Tente remover um filtro, aumentar o orçamento ou consultar a equipe.':
+    isKit?'Montei uma seleção com produtos complementares. '+(budget!=null?'O total no '+method+' está dentro de '+reais(budget)+'. ':'')+(rows.length<kitStepCount(advisor)?'O kit está parcial: nem todas as etapas couberam no orçamento ou estavam disponíveis. ':'')+'Confira os itens e ajuste seu pedido.':
+    compare?'Compare as finalidades, volumes e valores das opções do catálogo.':
+    priceMode?'Confira os preços atuais no Pix e no cartão.':
+    detailMode?'Estas são as informações disponíveis no catálogo. Siga sempre as instruções do rótulo.':
+    'Encontrei '+rows.length+' '+(rows.length===1?'opção':'opções')+(active?' para '+active.hint.toLowerCase():' para sua busca')+'. '+(budget!=null?'Todos os itens respeitam seu limite no '+method+'.':'')
   const chip=(action,value,label,pressed)=>`<button type="button" class="advisor-chip" data-action="${action}" data-value="${e(value)}" aria-pressed="${pressed}">${e(label)}</button>`
-  const cards=rows.map(({p,reason})=>{
-    const added=cart.get(p.id)||0
-    const desc=descriptionText(p)
+  const cards=rows.map(({p,reason,qty=1})=>{
+    const added=cart.get(p.id)||0,desc=descriptionText(p)
+    const price=prices(p,qty), unit=prices(p)
+    const perL=costPerLiter(p,unit[advisor.payment])
     return `<article class="advisor-product">
       <button class="advisor-photo" data-action="detail" data-i="${p.index}" aria-label="Ver ${e(label(p))}">${photo(p)}</button>
-      <div class="advisor-info"><small>${e(reason)}</small><button class="advisor-name" data-action="detail" data-i="${p.index}">${e(label(p))}</button>
-        <span class="advisor-price">${reais(prices(p).pix)} <small>no Pix</small></span>
-        ${compare?'<span class="advisor-desc">'+e(p.category)+' · '+e(desc||'Consulte os detalhes do produto.')+'</span>':''}
-        <div class="advisor-product-actions"><button class="advisor-add" data-action="advisorAdd" data-i="${p.index}" ${added>=99?'disabled':''}>${icon(added?'check':'plus')}${added?'No carrinho ('+added+') · +1':'Adicionar'}</button><button class="link" data-action="detail" data-i="${p.index}">Detalhes</button></div>
+      <div class="advisor-info"><small>${e(reason)}${sample(p)?' · Amostra':''}</small><button class="advisor-name" data-action="detail" data-i="${p.index}">${e(label(p))}</button>
+        ${advisorPrice(p,qty)}
+        ${qty>1?'<small>'+qty+' unidades · '+reais(unit[advisor.payment])+' cada no '+method+'</small>':''}
+        ${!isKit&&price[advisor.payment]===lowest?'<span class="advisor-value-tag">Menor valor destas opções</span>':''}
+        ${compare&&perL!=null?'<small>'+reais(perL)+' / L no '+method+' · preço por volume, não rendimento</small>':''}
+        ${desc?'<span class="advisor-desc">'+e(compare||detailMode?desc:desc.slice(0,180)+(desc.length>180?'…':''))+'</span>':''}
+        ${detailMode&&p.usage?'<span class="advisor-desc"><strong>Modo de uso informado:</strong> '+e(p.usage)+'</span>':''}
+        ${detailMode&&!p.usage?'<small>Modo de uso: consulte o rótulo ou a equipe.</small>':''}
+        <div class="advisor-product-actions"><button class="advisor-add" data-action="advisorAdd" data-i="${p.index}" data-qty="${qty}" ${added+qty>99?'disabled':''}>${icon(added?'check':'plus')}${added?'No carrinho ('+added+') · +'+qty:qty>1?'Adicionar '+qty:'Adicionar'}</button><button class="link" data-action="detail" data-i="${p.index}">Detalhes</button></div>
       </div></article>`
   }).join('')
+  const basic=guideGoals.slice(0,11),extra=guideGoals.slice(11)
+  const goalButtons=list=>list.map(g=>`<button data-action="advisorGoal" data-value="${g.id}" aria-pressed="${advisor.goal===g.id||(g.id==='kit'&&isKit)}"><span aria-hidden="true">${g.icon}</span>${e(g.label)}</button>`).join('')
+  const refinements=`<div class="advisor-options"><span>O que você quer cuidar?</span><div class="advisor-goals">${goalButtons(basic)}${goalButtons([guideGoals.at(-1)])}</div><details class="advisor-more"><summary>Mais categorias: manutenção, óleos e acessórios</summary><div class="advisor-goals">${goalButtons(extra.slice(0,-1))}</div></details></div>
+    <div class="advisor-options"><span>Orçamento</span><div class="advisor-chips">${[30,50,100,150,200,300].map(v=>chip('advisorBudget',v,'R$ '+v,advisor.budget===v&&advisor.minBudget==null)).join('')}${chip('advisorBudget','none','Sem limite',advisor.budget==null)}</div><form id="advisor-budget" class="advisor-budget-input"><label for="advisor-budget-value">Outro valor em reais</label><div><input id="advisor-budget-value" inputmode="decimal" maxlength="14" placeholder="Ex.: 125,90" value="${advisor.budget==null?'':e(advisor.budget.toLocaleString('pt-BR',{maximumFractionDigits:2}))}"><button type="submit" class="secondary">Aplicar</button></div></form></div>
+    <div class="advisor-options"><span>Veículo</span><div class="advisor-chips">${chip('advisorVehicle','Carro','Carro',advisor.vehicle==='Carro')}${chip('advisorVehicle','Moto','Moto',advisor.vehicle==='Moto')}${chip('advisorVehicle','','Não informado',!advisor.vehicle)}</div></div>
+    <div class="advisor-options"><span>Tipo de seleção</span><div class="advisor-chips">${chip('advisorMode','recommend','Recomendar',advisor.mode==='recommend')}${chip('advisorMode','compare','Comparar',compare)}${chip('advisorMode','kit','Montar kit',isKit)}${chip('advisorMode','detail','Como usar',detailMode)}${chip('advisorCheap','cheap','Mais econômicos',advisor.cheap)}</div></div>`
   openPanel('Consultor Black Blue',`<div class="advisor">
-    <div class="advisor-intro"><span class="advisor-avatar">${icon('spark')}</span><div><strong>Seu especialista virtual</strong><small>Recomendações do catálogo</small></div><button class="advisor-reset" data-action="advisorReset" aria-label="Recomeçar consulta">Recomeçar</button></div>
-    <div class="advisor-bubble">${e(text)}</div>
+    <div class="advisor-intro"><span class="advisor-avatar">${icon('spark')}</span><div><strong>Especialista em produtos</strong><small>Catálogo atualizado · preços reais</small></div><button class="advisor-reset" data-action="advisorReset" aria-label="Recomeçar consulta">Recomeçar</button></div>
+    ${advisorHistory.slice(-3,-1).map(q=>'<div class="advisor-user advisor-previous">'+e(q)+'</div>').join('')}
     ${advisorQuestion?'<div class="advisor-user">'+e(advisorQuestion)+'</div>':''}
-    ${advisor.vehicle?'<small class="muted">Veículo: '+e(advisor.vehicle)+' · confirme a compatibilidade do produto.</small>':''}
-    <form id="advisor-form" class="advisor-form"><label for="advisor-input">Conte o que você precisa</label><div><input maxlength="180" id="advisor-input" placeholder="Ex.: kit de lavagem até R$ 100" autocomplete="off" enterkeyhint="send" required><button class="primary" type="submit" aria-label="Buscar recomendação">${icon('right')}</button></div></form>
-    <div class="advisor-options"><span>O que você quer cuidar?</span><div class="advisor-goals">${guideGoals.map(g=>`<button data-action="advisorGoal" data-value="${g.id}" aria-pressed="${advisor.goal===g.id||(g.id==='kit'&&isKit)}"><span aria-hidden="true">${g.icon}</span>${e(g.label)}</button>`).join('')}</div></div>
-    <div class="advisor-options"><span>Seu orçamento no Pix</span><div class="advisor-chips">${[50,100,200,300].map(v=>chip('advisorBudget',v,'Até R$ '+v,advisor.budget===v)).join('')}${chip('advisorBudget','none','Sem limite',advisor.budget==null)}</div>${advisor.budget!=null&&![50,100,200,300].includes(advisor.budget)?'<small>Limite atual: '+reais(advisor.budget*100)+'</small>':''}</div>
-    <div class="advisor-options"><span>Tipo de seleção</span><div class="advisor-chips">${chip('advisorMode','recommend','Recomendar',advisor.mode==='recommend')}${chip('advisorMode','compare','Comparar',compare)}${chip('advisorMode','kit','Montar kit',isKit)}${chip('advisorCheap','cheap','Mais econômicos',advisor.cheap)}</div></div>
-    ${advisorActive?'<section class="advisor-results" aria-label="Recomendações"><div class="advisor-result-head"><h3>'+ (isKit?'Seu kit':compare?'Compare as opções':'Produtos para você')+'</h3><small>'+rows.length+' '+(rows.length===1?'produto':'produtos')+'</small></div>'+ (cards||'<p class="muted">Tente outra necessidade, nome de produto ou orçamento.</p>')+'</section>':''}
-    ${isKit&&rows.length?'<div class="advisor-kit"><div><small>Total estimado no Pix · 1 de cada</small><strong>'+reais(advisorTotal(rows))+'</strong></div><button class="primary" data-action="advisorKit">'+icon('bag')+' Adicionar kit</button></div>':''}
+    <div class="advisor-bubble">${e(text)}</div>
+    <form id="advisor-form" class="advisor-form"><label for="advisor-input">O que você precisa?</label><div><input maxlength="280" id="advisor-input" placeholder="Ex.: compare V-Floc e V-Mol" autocomplete="off" enterkeyhint="send" required><button class="primary" type="submit" aria-label="Enviar pergunta">${icon('right')}</button></div></form>
+    ${!advisorActive?'<div class="advisor-chips advisor-examples">'+['Kit completo até R$ 100','Limpar banco de couro','Quanto custa V-Floc 500 ml?','Pretinho até R$ 30','Tirar chuva ácida do vidro'].map(q=>chip('advisorPrompt',q,q,false)).join('')+'</div>':''}
+    <div class="advisor-payment"><span>Forma de pagamento</span><div class="advisor-chips">${chip('advisorPayment','pix','Pix',advisor.payment==='pix')}${chip('advisorPayment','card','Cartão',advisor.payment==='card')}</div></div>
+    ${advisorActive?'<div class="advisor-context"><span>'+e(budgetLabel)+' · '+method+'</span>'+ (advisor.vehicle?'<span>'+e(advisor.vehicle)+'</span>':'')+(advisor.qty>1?'<span>'+advisor.qty+' unidades por opção</span>':'')+(advisor.brands?.length?'<span>'+e(advisor.brands.join(', '))+'</span>':'')+(advisor.volume?'<span>'+e(advisor.volume>=1000?(advisor.volume/1000).toLocaleString('pt-BR')+' L':advisor.volume+' ml')+'</span>':'')+'</div>':''}
+    ${cautionText?'<p class="advisor-warning">'+e(cautionText)+'</p>':''}
+    ${advisorActive?'<section class="advisor-results" aria-label="Recomendações"><div class="advisor-result-head"><h3>'+ (isKit?'Seu kit':compare?'Compare as opções':priceMode?'Preços encontrados':'Produtos para você')+'</h3><small>'+rows.length+' '+(rows.length===1?'produto':'produtos')+'</small></div>'+ (cards||'<p class="muted">Altere os filtros ou faça outra pergunta.</p>')+'</section>':''}
+    ${isKit&&rows.length?'<div class="advisor-kit"><div><small>Total estimado · 1 de cada</small>'+'<div class="advisor-money"><span class="advisor-price">'+reais(advisorTotal(rows,'pix'))+' <small>no Pix</small></span><span class="advisor-card-price">'+reais(advisorTotal(rows,'card'))+' <small>no cartão</small></span></div>'+'<strong class="advisor-kit-value">'+reais(total)+' no '+method+'</strong>'+(budget!=null?'<small>Sobra do orçamento: '+reais(Math.max(0,budget-total))+'</small>':'')+(savings>0?'<small>Economia no Pix: '+reais(savings)+'</small>':'')+'</div><button class="primary" data-action="advisorKit">'+icon('bag')+' Adicionar kit</button><small>Inclui apenas itens que ainda não estão no carrinho. Confira o total antes de finalizar.</small></div>':''}
+    ${advisorActive?'<details class="advisor-refine"><summary>Ajustar necessidade, orçamento e filtros</summary>'+refinements+'</details>':refinements}
     <div class="advisor-status" role="status">${e(advisorFeedback)}</div>
     <div class="advisor-end">${cart.size?'<button class="primary" data-action="cart">'+icon('bag')+' Ver carrinho</button>':''}${contact('Gostaria de ajuda com '+(advisorQuestion||active?.label||'a escolha de produtos')+'.'+(advisor.vehicle?' Veículo: '+advisor.vehicle+'.':'')+(rows.length?' Minha seleção: '+rows.map(({p})=>label(p)).join(', '):''),'Falar com especialista')}</div>
-    <p class="note">Confira o rótulo e a compatibilidade com a superfície antes de aplicar. Preços e disponibilidade devem ser confirmados com a loja.</p>
+    <p class="note">O consultor usa os dados do catálogo, não garante compatibilidade ou disponibilidade. Confirme com a loja e leia o rótulo antes de aplicar.</p>
   </div>`,'advisor-panel')
 }
 function advisorChange(action,value){
   advisorFeedback=''
   if(action==='goal'){
-    advisor.goal=value==='kit'?'':value
-    advisor.mode=value==='kit'?'kit':'recommend'
-    advisor.terms=[]
+    const keep={budget:advisor.budget,minBudget:advisor.minBudget,payment:advisor.payment,vehicle:advisor.vehicle,cheap:advisor.cheap}
+    advisor={...initialState(),...keep,goal:value==='kit'?'':value,goals:value==='kit'?[]:[value],mode:value==='kit'?'kit':'recommend'}
     advisorQuestion=''
   }
-  if(action==='budget')advisor.budget=value==='none'?null:Number(value)
-  if(action==='mode'){advisor.mode=value;if(value==='kit'){advisor.terms=[]}}
+  if(action==='budget'){advisor.budget=value==='none'?null:Number(value);advisor.minBudget=null}
+  if(action==='payment')advisor.payment=value
+  if(action==='vehicle')advisor.vehicle=value
+  if(action==='mode'){advisor.mode=value;if(value==='kit'){advisor.terms=[];advisor.names=[];advisor.qty=1}}
   if(action==='cheap')advisor.cheap=!advisor.cheap
-  advisorActive=Boolean(advisor.goal||advisor.terms.length||advisor.mode==='kit')
+  advisor.unknown=!(advisor.goal||advisor.terms.length||advisor.names.length||advisor.brands.length||advisor.mode==='kit')
+  advisorActive=!advisor.unknown
   renderAdvisor()
-  if(advisorActive)panel.querySelector('.advisor-results')?.scrollIntoView({block:'nearest',behavior:'instant'})
 }
-function advisorAdd(p){
+function advisorAdd(p,button){
   if(!p)return
-  const old=cart.get(p.id)||0
-  if(old>=99)return
-  cart.set(p.id,old+1)
-  sync()
-  advisorFeedback=p.name+' adicionado ao carrinho.'
+  const qty=Math.max(1,Math.min(99,Number(button?.dataset.qty)||1)),old=cart.get(p.id)||0
+  if(old+qty>99)return
+  cart.set(p.id,old+qty);sync()
+  advisorFeedback=qty+' × '+p.name+' adicionado ao carrinho.'
   const btn=panel.querySelector('[data-action=advisorAdd][data-i="'+p.index+'"]')
-  if(btn){btn.innerHTML=icon('check')+'No carrinho ('+(old+1)+') · +1';btn.disabled=old+1>=99}
+  if(btn){btn.innerHTML=icon('check')+'No carrinho ('+(old+qty)+') · +'+qty;btn.disabled=old+qty*2>99}
   panel.querySelector('.advisor-status').textContent=advisorFeedback
   if(!panel.querySelector('.advisor-end [data-action=cart]'))panel.querySelector('.advisor-end').insertAdjacentHTML('afterbegin','<button class="primary" data-action="cart">'+icon('bag')+' Ver carrinho</button>')
 }
 function advisorKit(){
-  const rows=recommend(products,advisor,p=>prices(p).pix)
+  const rows=advisorRows()
   if(!rows.length)return
   let count=0
   for(const {p} of rows){if(!cart.has(p.id)){cart.set(p.id,1);count++}}
@@ -763,18 +792,29 @@ function advisorKit(){
   renderAdvisor()
   panel.querySelector('.advisor-status')?.scrollIntoView({block:'nearest'})
 }
+function advisorSubmit(q){
+ if(!q.trim())return
+ advisor=parseRequest(q,advisor,products)
+ advisorQuestion=q
+ advisorHistory=[...advisorHistory,q].slice(-5)
+ advisorActive=true
+ advisorFeedback=''
+ renderAdvisor()
+}
 document.addEventListener('submit',ev=>{
-  if(ev.target.id!=='advisor-form')return
-  ev.preventDefault()
-  const q=ev.target.querySelector('input').value.trim()
-  if(!q)return
-  advisor=parseRequest(q,advisor)
-  advisorQuestion=q
-  advisorActive=true
-  advisorFeedback=''
-  renderAdvisor()
-  panel.querySelector('.advisor-results')?.scrollIntoView({block:'nearest'})
+ if(ev.target.id==='advisor-form'){
+   ev.preventDefault();advisorSubmit(ev.target.querySelector('input').value.trim())
+ }
+ if(ev.target.id==='advisor-budget'){
+   ev.preventDefault()
+   const value=ev.target.querySelector('input').value.trim()
+   if(!value){advisorChange('budget','none');return}
+   const parsed=parseRequest('até R$ '+value,initialState(),[])
+   if(parsed.budget==null||!/^\d+(?:\.\d{3})*(?:,\d{1,2})?$|^\d+\.\d{1,2}$/.test(value)){ev.target.querySelector('input').setCustomValidity('Informe um valor válido, como 125,90.');ev.target.querySelector('input').reportValidity();return}
+   advisorChange('budget',String(parsed.budget))
+ }
 })
+document.addEventListener('input',ev=>{if(ev.target.id==='advisor-budget-value')ev.target.setCustomValidity('')})
 function toggleFavorite(p){
   if(favorites.has(p.id)) favorites.delete(p.id)
   else favorites.add(p.id)
@@ -961,8 +1001,8 @@ const actions={
   closeZoom:()=>$('#zoom').close(),
   categories:()=>guide(true),guide:()=>guide(false),
   advisorGoal:(_p,b)=>advisorChange('goal',b.dataset.value),advisorBudget:(_p,b)=>advisorChange('budget',b.dataset.value),
-  advisorMode:(_p,b)=>advisorChange('mode',b.dataset.value),advisorCheap:()=>advisorChange('cheap'),
-  advisorReset:()=>{advisor=advisorNew();advisorQuestion='';advisorActive=false;advisorFeedback='';renderAdvisor()},
+  advisorMode:(_p,b)=>advisorChange('mode',b.dataset.value),advisorPayment:(_p,b)=>advisorChange('payment',b.dataset.value),advisorVehicle:(_p,b)=>advisorChange('vehicle',b.dataset.value),advisorPrompt:(_p,b)=>advisorSubmit(b.dataset.value),advisorCheap:()=>advisorChange('cheap'),
+  advisorReset:()=>{advisor=advisorNew();advisorQuestion='';advisorActive=false;advisorFeedback='';advisorHistory=[];renderAdvisor()},
   advisorAdd,advisorKit,
   clear:()=>choose('',false), reload:load,
   onlyFavorites:()=>{onlyFavorites=!onlyFavorites;renderList()},

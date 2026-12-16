@@ -788,3 +788,16 @@ dialog.advisor-panel{width:min(100%,520px);max-width:100%;height:100dvh;max-heig
 body:has(.catalog-cart:not([hidden])) .advisor-launch{bottom:calc(74px + env(safe-area-inset-bottom))}
 @media(max-width:700px){.advisor-launch{right:12px;bottom:calc(14px + env(safe-area-inset-bottom));padding:10px 14px;min-height:45px;font-size:.82rem}.advisor-panel .inside{padding-inline:15px}.advisor-panel .panel-head h2{font-size:1.35rem}.advisor{gap:15px}.advisor-goals button{font-size:.78rem;padding:10px 8px}.advisor-product{grid-template-columns:68px minmax(0,1fr);gap:9px}.advisor-photo{height:80px}.advisor-chip{font-size:.76rem;padding:9px 11px}}
 @media(prefers-reduced-motion:reduce){.advisor-launch,.advisor button{transition:none}}
+
+/* Consultor: preços, contexto da consulta e filtros avançados */
+.advisor-payment{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;border:1px solid #263c5d;background:#101b2c;border-radius:12px}
+.advisor-payment>span{font-size:.82rem;font-weight:700;color:#d8e5fa}.advisor-payment .advisor-chip{min-width:65px;text-align:center}
+.advisor-context{display:flex;flex-wrap:wrap;gap:6px}.advisor-context span{font-size:.73rem;color:#bcd0ef;background:#14233a;border:1px solid #293b57;padding:5px 8px;border-radius:6px}
+.advisor-warning{font-size:.8rem;line-height:1.55;color:#f4d5a3;background:#352918;border:1px solid #69502a;padding:11px;border-radius:9px}
+.advisor-money{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 13px}.advisor-card-price{font-size:.83rem;color:#d4ddec;font-weight:700}.advisor-card-price small{font-size:.68rem;color:#aab8ce;font-weight:500}
+.advisor-value-tag{font-size:.68rem;color:#8be7af;background:#123224;border:1px solid #2a5a42;padding:3px 6px;border-radius:5px;justify-self:start}
+.advisor-refine,.advisor-more{border:1px solid #263751;border-radius:11px;background:#0e1726;padding:12px}.advisor-refine summary,.advisor-more summary{font-size:.86rem;font-weight:750;color:#c7d9f8;cursor:pointer}.advisor-refine[open]{display:grid;gap:14px}.advisor-refine[open]>.advisor-options{margin-top:13px}.advisor-more[open] .advisor-goals{margin-top:10px}
+.advisor-budget-input{display:grid;gap:6px}.advisor-budget-input label{font-size:.76rem;color:#adbedc}.advisor-budget-input>div{display:flex;gap:8px}.advisor-budget-input input{width:100%;min-width:0;flex:1;background:#101c2e;border:1px solid #345076;color:#fff;border-radius:8px;padding:9px 10px;font:inherit;font-size:16px}.advisor-budget-input button{padding:8px 12px;min-height:42px;font-size:.8rem}
+.advisor-kit .advisor-money{display:flex;gap:9px}.advisor-kit strong.advisor-kit-value{font-size:1.47rem;color:#8de4ad}.advisor-previous{opacity:.72;font-size:.78rem;padding:9px 12px}.advisor-examples .advisor-chip{font-size:.74rem}
+.advisor-results .advisor-product{padding:12px;align-items:start}.advisor-product .advisor-desc{display:block;color:#c8d7ef;font-size:.82rem}
+@media(max-width:400px){.advisor-payment{padding:9px;gap:6px}.advisor-payment>span{font-size:.75rem}.advisor-payment .advisor-chip{min-width:55px;padding-inline:9px}.advisor-money{gap:4px 8px}.advisor-card-price{font-size:.78rem}}
