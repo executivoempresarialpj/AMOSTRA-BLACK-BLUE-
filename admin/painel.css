@@ -85,3 +85,5 @@ dialog .actions { justify-content: flex-end; }
 }
 .photo-position legend { padding: 0 5px; color: var(--muted); font-size: .9rem; }
 .photo-position input { width: 100%; padding: 0; accent-color: var(--accent); }
+
+.site-link {display:inline-flex;align-items:center;min-height:43px;padding:9px 13px;border:1px solid #415673;border-radius:9px;text-decoration:none;font-weight:700}
