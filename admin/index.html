@@ -122,13 +122,13 @@
         <label>Tamanho ou volume<input name="volume" maxlength="80" placeholder="Ex. 500 ml"></label>
         <label class="wide">Descrição<textarea name="description" maxlength="3000" rows="3"></textarea></label>
         <label class="wide">Modo de uso<textarea name="usage" maxlength="3000" rows="2"></textarea></label>
-        <label class="wide">Foto do produto<input name="photo" type="file" accept="image/*"></label>
-        <p class="wide">A IA remove o fundo ao selecionar a foto. Se necessário, refine os contornos depois de conferir a prévia.</p>
-        <button class="wide" type="button" id="reprocess-photo" hidden>Corrigir fundo da foto atual</button>
-        <div class="wide photo-progress-panel"><p role="status" id="photo-status" hidden></p><progress id="photo-progress" max="100" value="0" aria-label="Progresso da remoção de fundo" hidden></progress><button type="button" id="cancel-photo" hidden>Cancelar remoção de fundo</button><button type="button" id="refine-photo" hidden>Refinar recorte (opcional)</button></div>
+        <label class="wide">Foto do produto<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <p class="wide">O painel recorta automaticamente fundos simples e preserva a original. Para fundos complexos, use a IA apenas quando quiser. Confira e escolha a foto antes de salvar.</p>
+        <button class="wide" type="button" id="reprocess-photo" hidden>Corrigir fundo da foto atual</button><button class="wide" type="button" id="restore-original" hidden>Recuperar original preservada</button>
+        <div class="wide photo-progress-panel"><p role="status" id="photo-status" hidden></p><progress id="photo-progress" max="100" value="0" aria-label="Progresso da remoção de fundo" hidden></progress><button type="button" id="cancel-photo" hidden>Cancelar remoção de fundo</button><div class="photo-choice-actions"><button type="button" id="try-ai" hidden>Tentar recorte com IA</button><button type="button" id="use-original" hidden>Usar original</button><button type="button" id="use-cutout" hidden>Usar recorte</button><button type="button" id="keep-current-photo" hidden>Manter foto anterior</button></div></div>
         <figure id="photo-preview-frame" class="photo-preview wide" hidden>
           <img id="photo-preview" alt="Foto do produto">
-          <figcaption>Prévia da vitrine</figcaption>
+          <figcaption id="photo-preview-caption">Prévia da vitrine</figcaption>
         </figure>
         <label class="wide">Ou link da foto (sem recorte automático)<input name="photo_url" type="url" maxlength="2048" placeholder="https://"></label>
         <label class="wide">Enquadramento na vitrine
@@ -142,7 +142,7 @@
           <label>Horizontal<input name="photo_position_x" type="range" min="0" max="100" value="50"></label>
           <label>Vertical<input name="photo_position_y" type="range" min="0" max="100" value="50"></label>
         </fieldset>
-        <label class="check wide"><input name="remove_photo" type="checkbox"> Remover foto enviada</label>
+        <label class="check wide"><input name="remove_photo" type="checkbox"> Restaurar foto original do catálogo (quando disponível)</label>
         <label class="check wide"><input name="published" type="checkbox"> Mostrar na vitrine</label>
       </div>
       <div class="editor-footer"><p class="dialog-status" role="status"></p><div class="actions"><button type="button" data-close>Cancelar</button><button class="primary">Salvar produto</button></div></div>

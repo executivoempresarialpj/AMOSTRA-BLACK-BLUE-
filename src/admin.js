@@ -1,7 +1,7 @@
 import { openSite } from './site-admin.js'
 import { adminsTable, getBackend, photoBucket, productPhoto, productsTable, readProducts } from './backend.js'
 import { parseCatalogCsv, photoUrlFrom, priceFrom, skuFrom } from './import.js'
-import { photoExtensions, preparePhoto } from './photo.js'
+import { preparePhoto, maxPhotoBytes } from './photo.js'
 import { indexProducts, searchProducts } from './product-search.js'
 
 const element = id => document.getElementById(id)
@@ -18,6 +18,29 @@ const price = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL
 let products = []
 let editing = null
 let previewUrl = null
+let adminId='',savingProduct=false
+const draftKey='black-blue-product-draft-v3'
+const draftFields=['sku','name','price','category','volume','description','usage','photo_url','photo_fit','photo_position_x','photo_position_y','published']
+function clearDraft(){try{sessionStorage.removeItem(draftKey)}catch{}}
+function rememberDraft(){
+  if(!editor.open||!adminId)return
+  const fields=productForm.elements,values={}
+  for(const name of draftFields){const field=fields.namedItem(name);values[name]=field.type==='checkbox'?field.checked:field.value}
+  try{sessionStorage.setItem(draftKey,JSON.stringify({owner:adminId,sku:editing?.sku||'',values,photoPending:!!selectedFile||!!fields.photo.files.length}))}catch{}
+}
+function restoreDraft(){
+  try{
+    const draft=JSON.parse(sessionStorage.getItem(draftKey)||'null')
+    if(!draft||draft.owner!==adminId||!draft.values)return
+    const product=draft.sku?products.find(p=>p.sku===draft.sku):null
+    if(draft.sku&&!product){clearDraft();return}
+    switchSection(false)
+    openEditor(product)
+    for(const name of draftFields){const field=productForm.elements.namedItem(name);if(draft.values[name]===undefined)continue;if(field.type==='checkbox')field.checked=!!draft.values[name];else field.value=draft.values[name]}
+    updatePhotoFraming();updatePhotoPreview()
+    status(productForm.querySelector('.dialog-status'),draft.photoPending?'Rascunho recuperado. Selecione a foto novamente para continuar.':'Rascunho recuperado.')
+  }catch{}
+}
 
 function status(target, message = '', error = false) {
   target.textContent = message
@@ -147,9 +170,11 @@ async function enter(session) {
     logout.hidden = true
     throw new Error(error ? 'Não foi possível verificar o acesso.' : 'Esta conta não tem acesso ao catálogo da Black Blue.')
   }
+  adminId=session.user.id
   workspace.hidden = false
   selectSection(location.hash === '#site')
   await refresh()
+  restoreDraft()
 }
 
 function releasePreview() {
@@ -168,17 +193,36 @@ function updatePhotoFraming() {
     : 'center'
 }
 
-let selectedFile, processedPhoto, photoController, photoTimer
+let selectedFile, originalPhoto, candidatePhoto, processedPhoto, acceptedKind, displayPhoto, photoController, photoTimer
 let photoStage='',photoPercent=0
 const photoProgress=element('photo-progress')
 const cancelPhoto=element('cancel-photo')
-const refinePhoto=element('refine-photo')
+const tryAi=element('try-ai')
+const useOriginal=element('use-original')
+const useCutout=element('use-cutout')
+const keepCurrent=element('keep-current-photo')
+const photoStatus=element('photo-status')
 function stopPhoto(){
   photoController?.abort()
   photoController=null
   clearInterval(photoTimer)
   photoProgress.hidden=true
   cancelPhoto.hidden=true
+}
+function resetPhotoState(){
+  stopPhoto()
+  selectedFile=originalPhoto=candidatePhoto=processedPhoto=acceptedKind=displayPhoto=null
+}
+function photoActions(){
+  const busy=!!photoController
+  useOriginal.hidden=!originalPhoto||busy
+  useCutout.hidden=!candidatePhoto||busy
+  tryAi.hidden=!originalPhoto||busy
+  keepCurrent.hidden=!selectedFile
+  useOriginal.setAttribute('aria-pressed',String(acceptedKind==='original'))
+  useCutout.setAttribute('aria-pressed',String(acceptedKind==='cutout'))
+  productForm.elements.remove_photo.disabled=!!selectedFile
+  productForm.querySelector('button.primary').disabled=savingProduct||busy||(!!selectedFile&&!processedPhoto)
 }
 function beginProgress(){
   photoStage='Preparando a foto…';photoPercent=0
@@ -193,87 +237,108 @@ function progressPhoto(data){
   photoProgress.value=data.percent
   status(photoStatus,data.message+' '+data.percent+'%')
 }
-
-const photoStatus = element('photo-status')
-async function processSelection(mode = 'fast') {
+async function processSelection(file=productForm.elements.photo.files[0],mode='safe'){
+  if(savingProduct)return
   stopPhoto()
-  const fields = productForm.elements
-  const file = selectedFile = fields.photo.files[0]
-  const previous=mode==='quality'&&file ? processedPhoto : null
-  processedPhoto=previous
-  refinePhoto.hidden=true
-  const button = productForm.querySelector('button.primary')
-  button.disabled = !!file
-  status(photoStatus)
-  updatePhotoPreview()
-  if (!file) return
-  fields.photo_fit.value = 'contain'
-  fields.remove_photo.checked = false
+  const fields=productForm.elements
+  if(mode!=='ai'){
+    resetPhotoState()
+    selectedFile=file||null
+    if(file&&file.size>maxPhotoBytes){
+      fields.photo.value='';selectedFile=null
+      status(photoStatus,'Use uma foto de até 16 MB para evitar travamentos.',true)
+      updatePhotoPreview();photoActions();return
+    }
+  }
+  if(!file){
+    updatePhotoPreview();photoActions();return
+  }
+  fields.remove_photo.checked=false
+  fields.photo_fit.value='contain'
   updatePhotoFraming()
+  processedPhoto=null;acceptedKind=null
   const controller=new AbortController()
   photoController=controller
   beginProgress()
-  try {
-    const result = await preparePhoto(file, data => {
-      if (file === selectedFile && !controller.signal.aborted) progressPhoto(data)
-    }, {signal:controller.signal,mode})
-    if (photoController !== controller || file !== selectedFile) return
-    processedPhoto = result
+  updatePhotoPreview()
+  photoActions()
+  rememberDraft()
+  try{
+    const result=await preparePhoto(file,progress=>{
+      if(photoController===controller&&!controller.signal.aborted)progressPhoto(progress)
+    },{
+      signal:controller.signal,
+      mode,
+      onOriginal:blob=>{
+        if(photoController!==controller||controller.signal.aborted)return
+        if(mode!=='ai'||!originalPhoto)originalPhoto=blob
+        displayPhoto=originalPhoto
+        updatePhotoPreview()
+      }
+    })
+    if(photoController!==controller||controller.signal.aborted)return
+    if(result.blob){candidatePhoto=result.blob;displayPhoto=candidatePhoto}
+    else displayPhoto=originalPhoto
     updatePhotoPreview()
-    refinePhoto.hidden=mode==='quality'
-    status(photoStatus, 'Fundo removido. Confira o recorte antes de salvar.')
-  } catch (err) {
-    if (photoController !== controller || file !== selectedFile) return
-    if(previous){
-      processedPhoto=previous
-      refinePhoto.hidden=false
-      updatePhotoPreview()
-      status(photoStatus, 'Recorte rápido mantido. Você pode salvar ou tentar refinar novamente.',err.name!=='AbortError')
-      return
+    status(photoStatus,result.blob?'Confira a prévia. Escolha Usar recorte ou Usar original antes de salvar.':(result.reason||'Original disponível. Escolha Usar original para salvar.'))
+  }catch(err){
+    if(photoController!==controller)return
+    displayPhoto=originalPhoto||null
+    if(!originalPhoto){
+      selectedFile=null
+      fields.photo.value=''
     }
-    fields.photo.value = ''
-    selectedFile = null
     updatePhotoPreview()
-    status(photoStatus, err.name==='AbortError'?'Processamento cancelado. A foto anterior foi mantida.':err.message+' A foto anterior foi mantida.',err.name!=='AbortError')
-  } finally {
-    if(photoController===controller){
-      stopPhoto()
-      button.disabled=false
-    }
+    status(photoStatus,err.name==='AbortError'?'Processamento cancelado. A foto original ou anterior foi preservada.':err.message+' A foto original ou anterior foi preservada.',err.name!=='AbortError')
+  }finally{
+    if(photoController===controller){stopPhoto();photoActions();rememberDraft()}
   }
 }
-
-function updatePhotoPreview() {
+function choosePhoto(kind){
+  if(photoController||savingProduct)return
+  const blob=kind==='cutout'?candidatePhoto:originalPhoto
+  if(!blob)return
+  processedPhoto=displayPhoto=blob
+  acceptedKind=kind
+  productForm.elements.remove_photo.checked=false
+  updatePhotoPreview();photoActions()
+  status(photoStatus,kind==='cutout'?'Recorte escolhido. Salve para publicar.':'Foto original escolhida. Salve para publicar.')
+  rememberDraft()
+}
+function discardPhoto(){
+  if(savingProduct)return
+  resetPhotoState()
+  productForm.elements.photo.value=''
+  productForm.elements.remove_photo.checked=false
+  updatePhotoPreview();photoActions()
+  status(photoStatus,'A foto anterior foi mantida.')
+  rememberDraft()
+}
+function updatePhotoPreview(){
   releasePreview()
-  const fields = productForm.elements
-  const file = fields.photo.files[0]
-  const useStoredPhoto = editing?.photo_path && !fields.remove_photo.checked
-  const link = fields.photo_url.value.trim()
-  const photo = element('photo-preview')
-  const frame = element('photo-preview-frame')
-  let source = ''
-
-  if (file) {
-    previewUrl = URL.createObjectURL(processedPhoto || file)
-    source = previewUrl
-  } else if (useStoredPhoto) {
-    source = productPhoto(backend, editing)
-  } else if (link.startsWith('https://')) {
-    source = link
-  }
-
-  element('reprocess-photo').hidden = !useStoredPhoto || !!file || /-cutout\.webp$/i.test(editing?.photo_path || '')
-  frame.hidden = !source
-  if (source) photo.src = source
+  const fields=productForm.elements
+  const useStoredPhoto=editing?.photo_path&&!fields.remove_photo.checked
+  const link=fields.photo_url.value.trim()
+  const photo=element('photo-preview')
+  const frame=element('photo-preview-frame')
+  let source=''
+  if(displayPhoto){
+    previewUrl=URL.createObjectURL(displayPhoto)
+    source=previewUrl
+  }else if(useStoredPhoto)source=productPhoto(backend,editing)
+  else if(link.startsWith('https://'))source=link
+  element('reprocess-photo').hidden=!useStoredPhoto||!!selectedFile||/-cutout\.webp$/i.test(editing?.photo_path||'')
+  element('restore-original').hidden=!useStoredPhoto||!!selectedFile||!/-v3-cutout\.webp$/i.test(editing?.photo_path||'')
+  frame.hidden=!source
+  element('photo-preview-caption').textContent=displayPhoto===candidatePhoto&&candidatePhoto?'Prévia do recorte':displayPhoto===originalPhoto&&originalPhoto?'Foto original preservada':'Prévia da vitrine'
+  if(source)photo.src=source
   else photo.removeAttribute('src')
 }
 
 function openEditor(product = null) {
-  stopPhoto()
+  resetPhotoState()
   editing = product
   productForm.reset()
-  selectedFile = processedPhoto = null
-  refinePhoto.hidden=true
   status(photoStatus)
   productForm.querySelector('button.primary').disabled = false
   status(productForm.querySelector('.dialog-status'))
@@ -291,6 +356,7 @@ function openEditor(product = null) {
   fields.photo_position_y.value = product?.photo_position_y ?? 50
   updatePhotoFraming()
   updatePhotoPreview()
+  photoActions()
   editor.showModal()
 }
 
@@ -308,25 +374,33 @@ async function saveProduct(formData) {
   }
   for (const name of ['name', 'category', 'volume', 'description', 'usage']) payload[name] = formData.get(name).trim()
   if (!payload.name || !payload.category) throw new Error('Preencha o nome e a categoria.')
-  const file = formData.get('photo')
-  const previousPhoto = editing?.photo_path
-  let uploaded
-  if (file.size) {
-    const photo = processedPhoto
-    if (!photo || selectedFile !== productForm.elements.photo.files[0]) throw new Error('Aguarde a remoção do fundo.')
-    const path = sku + '/' + crypto.randomUUID() + '-cutout.' + photoExtensions[photo.type]
-    const { error } = await backend.storage.from(photoBucket).upload(path, photo, { contentType: photo.type })
-    if (error) throw new Error('Não foi possível enviar a foto. Tente novamente.')
-    uploaded = path
-    payload.photo_path = path
+  const uploaded=[]
+  if(selectedFile){
+    if(!processedPhoto||!acceptedKind||photoController)throw new Error('Escolha o recorte ou a foto original antes de salvar.')
+    const base=sku+'/'+crypto.randomUUID()+'-v3'
+    const bucket=backend.storage.from(photoBucket)
+    const upload=async(path,blob)=>{
+      const {error}=await bucket.upload(path,blob,{contentType:'image/webp'})
+      if(error)throw new Error('Não foi possível enviar a foto. A anterior foi preservada.')
+      uploaded.push(path)
+      return path
+    }
+    try{
+      const originalPath=await upload(base+'-original.webp',originalPhoto)
+      payload.photo_path=acceptedKind==='cutout'?await upload(base+'-cutout.webp',processedPhoto):originalPath
+    }catch(error){
+      if(uploaded.length)await bucket.remove(uploaded)
+      throw error
+    }
   }
   const table = backend.from(productsTable)
   const { error } = await (editing ? table.update(payload).eq('sku', sku) : table.insert(payload)).select('sku').single()
   if (error) {
-    if (uploaded && error.code && error.code !== 'PGRST116') await backend.storage.from(photoBucket).remove([uploaded])
+    if (uploaded.length && error.code && error.code !== 'PGRST116') await backend.storage.from(photoBucket).remove(uploaded)
     throw new Error(error.code === '23505' ? 'Já existe um produto com esse código.' : 'Não foi possível confirmar o salvamento. Atualize a lista antes de tentar novamente.')
   }
-  if (previousPhoto && previousPhoto !== payload.photo_path) await backend.storage.from(photoBucket).remove([previousPhoto])
+  // Never delete a previously published photo while replacing it.
+  clearDraft()
   editor.close()
   status(pageStatus, 'Produto salvo.')
   await refresh()
@@ -355,6 +429,7 @@ if (!backend) {
   logout.addEventListener('click', async () => {
     const { error } = await backend.auth.signOut({ scope: 'local' })
     if (error) return status(pageStatus, 'Não foi possível sair. Tente novamente.', true)
+    clearDraft()
     status(pageStatus)
     location.reload()
   })
@@ -372,7 +447,12 @@ if (!backend) {
   element('page-prev').addEventListener('click',()=>goPage(-1))
   element('page-next').addEventListener('click',()=>goPage(1))
   cancelPhoto.addEventListener('click',()=>photoController?.abort())
-  for (const close of document.querySelectorAll('[data-close]')) close.addEventListener('click', () => close.closest('dialog').close())
+  useOriginal.addEventListener('click',()=>choosePhoto('original'))
+  useCutout.addEventListener('click',()=>choosePhoto('cutout'))
+  tryAi.addEventListener('click',()=>{if(originalPhoto&&!photoController)void processSelection(originalPhoto,'ai')})
+  keepCurrent.addEventListener('click',discardPhoto)
+  for (const close of document.querySelectorAll('[data-close]')) close.addEventListener('click', () => {if(!savingProduct||close.closest('dialog')!==editor)close.closest('dialog').close()})
+  editor.addEventListener('cancel',event=>{if(savingProduct)event.preventDefault()})
   element('reprocess-photo').addEventListener('click', async () => {
     const product = editing
     const btn = element('reprocess-photo')
@@ -382,17 +462,30 @@ if (!backend) {
       const response = await fetch(productPhoto(backend, product))
       if (!response.ok) throw new Error('Não foi possível carregar a foto.')
       const image = await response.blob()
-      if (!editor.open || product !== editing || productForm.elements.photo.files.length) return
-      const transfer = new DataTransfer()
-      transfer.items.add(new File([image], 'foto-atual.webp', {type:'image/webp'}))
-      productForm.elements.photo.files = transfer.files
-      await processSelection()
+      if (!editor.open || product !== editing || selectedFile || savingProduct) return
+      await processSelection(new File([image], 'foto-atual.webp', {type:'image/webp'}))
     } catch (err) {
       if (editor.open && product === editing) status(photoStatus, 'Envie novamente a foto original para corrigir o padrão.', true)
     } finally { btn.disabled = false }
   })
+  element('restore-original').addEventListener('click',async()=>{
+    if(savingProduct||!editing?.photo_path)return
+    const product=editing,button=element('restore-original')
+    button.disabled=true
+    try{
+      const path=product.photo_path.replace(/-v3-cutout\.webp$/i,'-v3-original.webp')
+      const url=backend.storage.from(photoBucket).getPublicUrl(path).data.publicUrl
+      const response=await fetch(url)
+      if(!response.ok)throw new Error('Original não encontrada.')
+      const blob=await response.blob()
+      if(!editor.open||product!==editing||selectedFile)return
+      await processSelection(new File([blob],'foto-original.webp',{type:'image/webp'}),'original')
+    }catch(error){if(editor.open&&editing===product)status(photoStatus,'Não foi possível abrir a original. A foto publicada foi mantida.',true)}
+    finally{button.disabled=false}
+  })
   productForm.elements.photo.addEventListener('change',()=>processSelection())
-  refinePhoto.addEventListener('click',()=>processSelection('quality'))
+  productForm.addEventListener('input',rememberDraft)
+  productForm.addEventListener('change',rememberDraft)
   for (const field of ['photo_url', 'remove_photo']) {
     productForm.elements.namedItem(field).addEventListener('change', updatePhotoPreview)
   }
@@ -402,10 +495,14 @@ if (!backend) {
   element('photo-preview').addEventListener('error', () => {
     element('photo-preview-frame').hidden = true
   })
-  editor.addEventListener('close', () => { stopPhoto(); selectedFile = processedPhoto = null; releasePreview() })
+  editor.addEventListener('close', () => { resetPhotoState(); releasePreview(); element('photo-preview').removeAttribute('src'); clearDraft() })
   productForm.addEventListener('submit', event => {
     event.preventDefault()
-    void submit(productForm, saveProduct)
+    if(savingProduct||photoController||(selectedFile&&!processedPhoto))return
+    savingProduct=true
+    productForm.elements.photo.disabled=true
+    photoActions()
+    void submit(productForm,saveProduct).finally(()=>{savingProduct=false;productForm.elements.photo.disabled=false;photoActions()})
   })
   importForm.addEventListener('submit', event => {
     event.preventDefault()

@@ -173,3 +173,9 @@ dialog .actions { justify-content: flex-end; }
   #product-form .fields label{min-width:0}
 }
 @media(prefers-reduced-motion:reduce){.sections button{transition:none}}
+
+.photo-choice-actions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.photo-choice-actions button{font-size:.85rem;min-height:42px}
+.photo-choice-actions button[aria-pressed=true]{border-color:#83bbff;background:#193b6b;color:#fff}
+.photo-choice-actions:not(:has(button:not([hidden]))){display:none}
+@media(max-width:700px){.photo-choice-actions button{flex:1 1 45%}}

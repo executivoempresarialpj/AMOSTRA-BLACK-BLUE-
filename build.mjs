@@ -3,18 +3,6 @@ import { build } from 'esbuild'
 import {createHash} from 'node:crypto'
 import {fastModelUrl,fastModelHash} from './src/fast-model.js'
 
-// bg0 0.1.1 uses DOM canvases in only its mask export. Adapt that function
-// at build time so the pinned library can run safely inside the dedicated worker.
-const workerCanvases={name:'bg0-offscreen-canvas',setup(build){
-  build.onLoad({filter:/[\\/]@bg0[\\/]browser[\\/]dist[\\/]image\.js$/},async ({path})=>{
-    const source=await readFile(path,'utf8')
-    if(!source.includes("document.createElement('canvas')")||!source.includes('output.toBlob'))throw new Error('Revise a adaptação de canvas após atualizar bg0.')
-    const contents=source.replaceAll("document.createElement('canvas')",'new OffscreenCanvas(1,1)').replace(/return new Promise\(\(resolve, reject\) => \{\s*output\.toBlob[\s\S]*?\n    \}\);/,"return output.convertToBlob({type:'image/png'});")
-    if(contents.includes('output.toBlob'))throw new Error('Não foi possível adaptar a exportação de imagem do bg0.')
-    return {contents,loader:'js'}
-  })
-}}
-
 const env = ['BLACK_BLUE_SUPABASE_URL', 'BLACK_BLUE_SUPABASE_KEY']
 const define = Object.fromEntries(env.map(name => ['process.env.' + name, JSON.stringify(process.env[name] || '')]))
 if (env.filter(name => process.env[name]).length === 1) throw new Error('Configure a URL e a chave publicável do Supabase juntas.')
@@ -37,15 +25,14 @@ await Promise.all([
   build({
     entryPoints: { 'admin/painel': 'src/admin.js', 'admin/photo-worker': 'src/photo-worker.js', catalogo: 'src/catalog.js', site: 'src/site.js' },
     bundle: true,
-    plugins: [workerCanvases],
     minify: true,
     format: 'esm',
     target: 'es2022',
     outdir: 'dist',
     define
   }),
-  ...['ort-wasm-simd-threaded.jsep.mjs','ort-wasm-simd-threaded.jsep.wasm'].map(file=>
-    copyFile('node_modules/@huggingface/transformers/dist/'+file,'dist/admin/ort/'+file)),
+  ...['ort-wasm-simd-threaded.mjs','ort-wasm-simd-threaded.wasm'].map(file=>
+    copyFile('node_modules/onnxruntime-web/dist/'+file,'dist/admin/ort/'+file)),
   ...['webp_enc.wasm','webp_enc_simd.wasm'].map(file =>
     copyFile('node_modules/@jsquash/webp/codec/enc/' + file,'dist/admin/' + file)),
   copyFile('index.html', 'dist/index.html'),

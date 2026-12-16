@@ -762,3 +762,5 @@ a .whatsapp-logo{width:22px;height:22px;fill:currentColor}
 
 /* Transparent product uploads use the existing card scene, never a baked-in square. */
 .photo img[src*="-cutout.webp"] {mix-blend-mode:normal;filter:drop-shadow(0 4px 7px #000a)}
+
+.photo img[src*="-v3-original.webp"] {mix-blend-mode:normal;object-fit:contain}

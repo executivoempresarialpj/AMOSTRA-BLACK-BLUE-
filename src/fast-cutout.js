@@ -1,4 +1,7 @@
-import {InferenceSession,Tensor} from 'onnxruntime-web'
+import {InferenceSession,Tensor,env} from 'onnxruntime-web/wasm'
+env.wasm.numThreads=1
+env.wasm.proxy=false
+env.wasm.wasmPaths=new URL('./ort/',self.location.href).href
 import {fastModelUrl,fastModelHash} from './fast-model.js'
 
 const side=320
@@ -51,24 +54,19 @@ export async function fastCutout(file,progress){
     const mask=result[outputName].data
     let low=Infinity,high=-Infinity
     for(const value of mask){low=Math.min(low,value);high=Math.max(high,value)}
-    if(mask.length!==plane||!Number.isFinite(low)||!Number.isFinite(high)||high-low<.25)throw new Error('Recorte rápido inconclusivo.')
+    if(mask.length!==plane||!Number.isFinite(low)||!Number.isFinite(high)||high-low<.25)throw new Error('A IA não identificou o produto com segurança.')
     const pixels=ctx.createImageData(side,side)
     let fg=0,uncertain=0
     for(let i=0;i<plane;i++){
       const a=(mask[i]-low)/(high-low)
       if(a>.5)fg++
       if(a>.15&&a<.85)uncertain++
-      // Pull the soft boundary inward by one model pixel to avoid pale halos
-      // from the original backdrop when the product sits on a dark card.
-      const x=i%side,y=Math.floor(i/side)
-      const neighbors=[i,x>0?i-1:i,x<side-1?i+1:i,y>0?i-side:i,y<side-1?i+side:i]
-      const soft=Math.min(...neighbors.map(index=>(mask[index]-low)/(high-low)))
-      const edge=.7*soft+.3*a
-      const t=Math.max(0,Math.min(1,(edge-.2)/.65))
+      // Conservative boundary: no erosion, protect fine edges.
+      const t=Math.max(0,Math.min(1,(a-.08)/.82))
       pixels.data[i*4]=pixels.data[i*4+1]=pixels.data[i*4+2]=255
       pixels.data[i*4+3]=Math.round(t*t*(3-2*t)*255)
     }
-    if(fg<plane*.002||fg>plane*.985||uncertain>plane*.32)throw new Error('O produto precisa de um recorte mais detalhado.')
+    if(fg<plane*.018||fg>plane*.94||uncertain>plane*.22)throw new Error('A IA não identificou o produto com segurança. Use a foto original.')
     ctx.putImageData(pixels,0,0)
     progress('finishing',90,'Ajustando o contorno…')
     const out=new OffscreenCanvas(image.width,image.height)
