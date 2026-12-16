@@ -558,33 +558,21 @@ html:has(.large){overflow:hidden}
 .hero .copy{max-width:42%}
 .hero.showing-film .copy{max-width:31%}
 @media(max-width:700px),(orientation:portrait){
-  .hero{
-    --film-height:min(calc((100vw - 2 * var(--gap)) * .5625),42svh);
-    --film-top:max(16px,calc((100svh - var(--bar) - var(--film-height) - 160px) / 2));
+  .hero{--media-height:56.25vw}
+  .hero .slides{bottom:auto;height:var(--media-height);background:#030405}
+  .hero .slide{inset:0}
+  .hero .rear img,.hero .slide-photo img{
+    width:100%;height:100%;object-fit:contain;object-position:center;
   }
-  .hero-inner{justify-content:flex-end;padding-block:clamp(160px,35svh,480px) calc(82px + env(safe-area-inset-bottom))}
-  .hero.showing-film .hero-inner{
-    justify-content:flex-start;align-items:center;
-    padding-top:calc(var(--film-top) + var(--film-height) + 18px);
+  .hero .rear::after,.hero .slide-photo::after{content:none}
+  .hero-inner{
+    min-height:0;justify-content:flex-start;align-items:center;
+    padding-block:calc(var(--media-height) + 18px) 10px;
   }
-  .hero.showing-film .copy{max-width:100%;text-align:center}
-  .hero.showing-film .ctas{justify-content:center}
-  .hero .copy{max-width:100%}
+  .hero .copy,.hero.showing-film .copy{max-width:100%;text-align:center}
+  .hero .ctas{justify-content:center}
   .hero h1{font-size:clamp(1.45rem,5.8vw,2.1rem)}
-  .rear img{position:absolute;inset:0;object-position:center 28%}
-  .rear::after{background:linear-gradient(transparent 33%,#030405a6 52%,#030405f5 80%)}
-  .slide-film{inset:var(--film-top) var(--gap) auto;height:var(--film-height)}
-  .slide-photo{inset:0 0 auto;padding:0;height:40svh}
-  .slide-photo::after{background:linear-gradient(transparent 60%,#030405)}
-  .hero-foot{bottom:calc(12px + env(safe-area-inset-bottom))}
-}
-@media(max-height:700px) and (orientation:portrait){
-  .hero-inner{padding-block:32svh 64px}
-  .hero-foot{bottom:5px}
-  .slide-photo{height:35svh}
-}
-@media(max-height:650px) and (orientation:portrait){
-  .rear img{object-position:center 75%}
+  .hero-foot{position:static;width:100%;margin-top:12px}
 }
 @media(min-width:701px) and (orientation:landscape) and (max-aspect-ratio:3/2){
   .rear img{object-fit:contain}
