@@ -801,3 +801,8 @@ body:has(.catalog-cart:not([hidden])) .advisor-launch{bottom:calc(74px + env(saf
 .advisor-kit .advisor-money{display:flex;gap:9px}.advisor-kit strong.advisor-kit-value{font-size:1.47rem;color:#8de4ad}.advisor-previous{opacity:.72;font-size:.78rem;padding:9px 12px}.advisor-examples .advisor-chip{font-size:.74rem}
 .advisor-results .advisor-product{padding:12px;align-items:start}.advisor-product .advisor-desc{display:block;color:#c8d7ef;font-size:.82rem}
 @media(max-width:400px){.advisor-payment{padding:9px;gap:6px}.advisor-payment>span{font-size:.75rem}.advisor-payment .advisor-chip{min-width:55px;padding-inline:9px}.advisor-money{gap:4px 8px}.advisor-card-price{font-size:.78rem}}
+
+.advisor-brand-select{width:100%;min-height:43px;border:1px solid #345076;background:#101c2e;color:#eaf1ff;border-radius:9px;padding:9px 11px;font:inherit;font-size:16px}
+.advisor-assumption{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.8rem;color:#bed1ef;padding:9px 11px;background:#14233a;border-radius:8px;border:1px solid #2c4367}
+.advisor-assumption .link{color:#91c0ff;font-size:.75rem;padding:5px;flex:none}
+.advisor-mix{font-size:.8rem;min-height:42px;white-space:normal;text-align:center}

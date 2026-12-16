@@ -26,25 +26,66 @@ export const goals=[
  goal('kit','Montar um kit','📦',[],['kit','completo','completa'],'Produtos complementares')
 ]
 const map=new Map(goals.map(g=>[g.id,g]))
-const stop=new Set('oi ola bom boa dia tarde noite quero queria preciso gostaria pode me ajuda ajudar escolha escolher recomendacao recomenda recomendar indique indicar produto produtos para meu minha carro carros moto motos veiculo um uma de do da dos das com sem por ate maximo minimo reais real rs r melhor mais menos barato barata baratos baratas economico economica economicos economicas custo beneficio comparar compare comparacao diferenca quais qual serve usar como uso e o a os as no na nos nas limpar limpeza tirar remover tenho pode ser bom boa custa custam quanto preco precos valor valores orcamento gastar gasto montagem monte montar kit completo completa pix cartao credito debito parcelado parcela parcelas pagamento pagar dinheiro tenho disponivel disponiveis gostaria saber tem algum alguma quais mostrar mostre outro outra outros outras somente apenas so agora tambem mesmo litros litro l ml gramas g kg unidade unidades frasco frascos embalagem embalagens tamanho grande pequeno profissional iniciante uso casa propria pessoal lava jato lavajato'.split(' '))
-const brands=['vonixx','vintex','nitro','nitrox','zacs','intercar','autoamerica','razux','areon','castrol','dulub','lubrax','motul','mobil','centralsul','wurth','hitech','gitanes','black blue','sigma tools','js','paraflu','tirreno']
+const stop=new Set('oi ola bom boa dia tarde noite quero queria preciso gostaria pode me ajuda ajudar escolha escolher recomendacao recomenda recomendar indique indicar produto produtos para meu minha carro carros moto motos veiculo um uma de do da dos das com sem por ate maximo minimo reais real rs r melhor mais menos barato barata baratos baratas economico economica economicos economicas custo beneficio comparar compare comparacao diferenca quais qual serve usar como uso e o a os as no na nos nas limpar limpeza tirar remover tenho pode ser bom boa custa custam quanto preco precos valor valores orcamento gastar gasto montagem monte montar kit completo completa pix cartao credito debito parcelado parcela parcelas pagamento pagar dinheiro tenho disponivel disponiveis gostaria saber tem algum alguma quais mostrar mostre outro outra outros outras somente apenas so agora tambem mesmo litros litro l ml gramas g kg unidade unidades frasco frascos embalagem embalagens tamanho grande pequeno profissional iniciante uso casa propria pessoal lava jato lavajato marca marcas kit kits combo combos conjunto conjuntos cesta pacote pacotes novo nova novos novas outro outra tambem tanto faz contos conto pila pilas pila pila orçamento itens item produtos pecas peca tudo geral basico basica simples somente exclusivo exclusivamente prefiro preferencia pode misturar qualquer variar mistura misturado em linha linhas caprichado caprichada caprichados caprichadas top premium legal bom otimo otima basico basica beleza bacana barato qualidade geral geralzinho melhorzinho favor porfavor pra pro pros pras fiz fazer faz monta montar me mande manda envie oriente comprar compra'.split(' '))
+const brands=['vonixx','vintex','nitro','nitrox','zacs','intercar','autoamerica','razux','areon','castrol','dulub','lubrax','motul','mobil','centralsul','wurth','hitech','gitanes','black blue','sigma tools','js','paraflu','tirreno','h7','det tagli','dettagli','rino','tekna','garden top','fluidtech','gt2000','gt premium','tec motor','tecbril','wendt','orbi','unipega','paintcolor','bomvink','alavel','dnk','mundial prime','area 51','car 80']
+// Aliases habituais, inclusive digitações de clientes no celular.
+const aliases=[
+ ['vonnixx','vonixx'],['vonnix','vonixx'],['vonix','vonixx'],['vonyxx','vonixx'],['vonyx','vonixx'],['vonixs','vonixx'],
+ ['nitro x','nitrox'],['auto america','autoamerica'],['blackblue','black blue'],['zaks','zacs'],['zack','zacs'],['vinteks','vintex'],
+ ['vfloc','v floc'],['vmol','v mol'],['sintrafast','sintra fast'],['sintrapro','sintra pro'],['hidracouro','hidracouro'],['higicouro','higicouro'],
+ ['lavagem geral','lavagem'],['limpeza por dentro','interior'],['lavar por dentro','interior'],['por fora','lavagem'],['limpar por fora','lavagem']
+]
+function normalizeQuery(value){
+ let q=fold(value)
+ for(const [from,to] of aliases)q=(' '+q+' ').replace(new RegExp(' '+from+' ','g'),' '+to+' ').trim()
+ return q
+}
+const formatBrand=b=>({'vonixx':'Vonixx','nitrox':'NitroX','gt2000':'GT2000','h7':'H7','js':'JS','black blue':'Black Blue','area 51':'Área 51','wurth':'Würth','dnk':'DNK','rino':'Rino','car 80':'Car 80','gt premium':'GT Premium'}[b]||b.split(' ').map(w=>w[0]?.toUpperCase()+w.slice(1)).join(' '))
+export const availableBrands=products=>brands.filter(b=>products.some(p=>has(fold(p.name),b))).map(b=>({value:b,label:formatBrand(b)}))
+function detectBrands(q,products){
+ const known=availableBrands(products).map(b=>b.value)
+ // Prefer longer matches so "GT Premium" and "Black Blue" are not split.
+ return known.sort((a,b)=>b.length-a.length).filter(b=>has(q,b))
+}
+const kitWords=/\b(kit|kits|completo|completa|montar|monte|monta|combo|combos|conjunto|pacote|cesta|combinar)\b/
+const wordMoney=[['cento e cinquenta','150'],['cento e vinte','120'],['cento e dez','110'],['duzentos e cinquenta','250'],['quinhentos','500'],['quatrocentos','400'],['trezentos','300'],['duzentos','200'],['cinquentinha','50'],['cinquenta','50'],['sessenta','60'],['setenta','70'],['oitenta','80'],['noventa','90'],['quarenta','40'],['trinta','30'],['vinte','20'],['dez','10'],['cem','100']]
+function moneyWords(q){
+ for(const [word,n] of wordMoney)q=q.replace(new RegExp('\\b'+word+'(?=\\s*(?:reais|real|contos?|pila|pilas|no pix|no cartao|$))','g'),n)
+ return q
+}
 const generic=new Set([...stop,...brands.flatMap(b=>b.split(' ')),...goals.flatMap(g=>g.terms.flatMap(t=>t.split(' '))), 'fast','pro','plus','max','black','spray','wax','gel','liquida','liquido','premium','automotivo','automotiva','dot'])
 const qtyRx=/\b(\d{1,2})\s*(?:unidades?|frascos?|embalagens?|potes?|garrafas?)\b/i
 const amt='(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)'
 function amount(s){const v=s.includes(',')?s.replace(/\./g,'').replace(',','.'):s.replace(/\.(?=\d{3}(?:\.|$))/g,'');const n=Number(v);return Number.isFinite(n)&&n>=0&&n<=1000000?Math.round(n*100):null}
 export function readBudget(text,prev={}){
  let q=String(text).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
- if(/\b(sem limite|qualquer valor|sem orcamento|qualquer preco)\b/.test(q))return {budget:null,minBudget:null}
- const range=q.match(new RegExp('(?:entre|de)\\s*(?:r\\$\\s*)?('+amt+')\\s*(?:a|e|ate)\\s*(?:r\\$\\s*)?('+amt+')(?![\\d.,])','i'))
- if(range){const a=amount(range[1]),b=amount(range[2]);if(a!=null&&b!=null)return {budget:Math.max(a,b)/100,minBudget:Math.min(a,b)/100}}
- const budget=q.match(new RegExp('(?:ate|no maximo|maximo|menos de|abaixo de|orcamento(?: de| e)?|gastar|tenho|limite(?: de)?|r\\$)\\s*(?:r\\$\\s*)?('+amt+')(?![\\d.,])','i'))||q.match(new RegExp('('+amt+')\\s*(?:reais|real)\\b','i'))||q.match(new RegExp('('+amt+')\\s*(?:no|na|em)\\s*(?:pix|cartao|credito|debito)\\b','i'))||((prev.goal||prev.terms?.length||prev.names?.length||prev.mode==='kit')&&q.match(new RegExp('^\\s*('+amt+')\\s*$')))
- if(budget){const n=amount(budget[1]);if(n!=null)return {budget:n/100,minBudget:null}}
- return {budget:prev.budget??null,minBudget:prev.minBudget??null}
+ q=moneyWords(q)
+ if(kitWords.test(fold(q))||prev.mode==='kit')for(const [word,n] of wordMoney)q=q.replace(new RegExp('\\b'+word+'\\b','g'),n)
+ if(/\b(sem limite|qualquer valor|sem orcamento|qualquer preco)\b/.test(q))return {budget:null,minBudget:null,budgetSource:'unlimited'}
+ // Do not mistake volumes, viscosities, dimensions, quantities or model numbers for money.
+ const scan=q.replace(/\b\d+(?:[.,]\d+)?\s*(?:ml|litros?|l|kg|gramas?|g|cm|mm|unidades?|frascos?|embalagens?|potes?|garrafas?|itens?|produtos?|pecas?)\b/g,' ')
+   .replace(/\b\d{1,2}\s*w\s*-?\s*\d{2}\b/g,' ').replace(/\bdot\s*[345](?:\.1)?\b/g,' ').replace(/\b(?:area\s*51|car\s*80)\b/g,' ').replace(/\b\d+\s*(?:em|x|×)\s*\d+\b/g,' ')
+ const range=scan.match(new RegExp('(?:entre|de)\\s*(?:r\\$\\s*)?('+amt+')\\s*(?:a|e|ate)\\s*(?:r\\$\\s*)?('+amt+')(?![\\d.,])','i'))
+ if(range){const a=amount(range[1]),b=amount(range[2]);if(a!=null&&b!=null)return {budget:Math.max(a,b)/100,minBudget:Math.min(a,b)/100,budgetSource:'range'}}
+ const explicit=scan.match(new RegExp('(?:ate|no maximo|maximo|menos de|abaixo de|orcamento(?: de| e)?|gastar|tenho|limite(?: de)?|r\\$)\\s*(?:r\\$\\s*)?('+amt+')(?![\\d.,])','i'))
+   ||scan.match(new RegExp('('+amt+')\\s*(?:reais|real|contos?|pilas?)\\b','i'))
+   ||scan.match(new RegExp('('+amt+')\\s*(?:no|na|em)\\s*(?:pix|cartao|credito|debito)\\b','i'))
+ if(explicit){const n=amount(explicit[1]);if(n!=null)return {budget:n/100,minBudget:null,budgetSource:'explicit'}}
+ // "kit de 50", "kit 50 vonixx", "kit vonixx de 50", "50" / "de 50" in a conversation.
+ const kitContext=kitWords.test(fold(q))||prev.mode==='kit'
+ const contextual=(prev.goal||prev.terms?.length||prev.names?.length||prev.brands?.length||prev.mode==='kit')
+ let implicit=contextual&&scan.match(new RegExp('^\\s*(?:(?:de|por|com|uns|uns de)\\s*)?('+amt+')\\s*(?:mesmo|isso|por favor)?\\s*$','i'))
+ if(!implicit&&kitContext){
+  const candidates=[...scan.matchAll(new RegExp('(?:^|\\s)('+amt+')(?=\\s|$|[!?])','g'))]
+  if(candidates.length===1)implicit=candidates[0]
+ }
+ if(implicit){const n=amount(implicit[1]);if(n!=null)return {budget:n/100,minBudget:null,budgetSource:'assumed'}}
+ return {budget:prev.budget??null,minBudget:prev.minBudget??null,budgetSource:prev.budgetSource||''}
 }
 function liters(s){const m=String(s||'').toLowerCase().match(/(\d+(?:[.,]\d+)?)\s*(ml|litros?|l)\b/);return m?Math.round(Number(m[1].replace(',','.'))*(m[2]==='ml'?1:1000)):null}
 function nameTokens(p){return fold(p.name).split(' ').filter(t=>!generic.has(t)&&t.length>1&&!/^\d+(?:w)?$/.test(t))}
 function family(p){return fold(p.name)}
-export function initialState(){return {goal:'',goals:[],mode:'recommend',budget:null,minBudget:null,payment:'pix',terms:[],names:[],brands:[],volume:null,qty:1,vehicle:'',cheap:false,focus:'',exclude:[],query:'',detail:false,unknown:false,spec:'',experience:''}}
+export function initialState(){return {goal:'',goals:[],mode:'recommend',budget:null,minBudget:null,budgetSource:'',payment:'pix',terms:[],names:[],brands:[],allowAccessoryBrands:false,unknownBrand:'',volume:null,qty:1,kitCount:null,vehicle:'',cheap:false,focus:'',exclude:[],query:'',detail:false,unknown:false,spec:'',experience:''}}
 function identify(q,products){
  const best=new Map()
  for(const p of products){
@@ -61,9 +102,9 @@ function identify(q,products){
  return result.map(x=>x.name)
 }
 export function parseRequest(text,prev={},products=[]){
- const base={...initialState(),...prev},q=fold(text),budget=readBudget(text,base)
+ const q=normalizeQuery(text), reset=/\b(novo kit|outro kit|recomecar|nova consulta|do zero)\b/.test(q), base=reset?initialState():{...initialState(),...prev},budget=readBudget(text,base)
  const payment=/\b(cartao|credito|parcelado|debito|parcelas)\b/.test(q)?'card':/\b(pix|dinheiro|a vista)\b/.test(q)?'pix':base.payment
- const explicitKit=/\b(kit|completo|completa|montar|monte|combo|combinar)\b/.test(q)
+ const explicitKit=kitWords.test(q)
  const explicitCompare=/\b(comparar|compare|comparacao|diferenca|versus|vs)\b/.test(q)
  const detail=/\b(como usar|como aplicar|como funciona|para que serve|serve para|modo de uso|qual a funcao|qual e a funcao)\b/.test(q)
  const price=/\b(quanto custa|qual o preco|qual valor|quanto sai|preco de|valor de|quanto fica)\b/.test(q)
@@ -71,7 +112,7 @@ export function parseRequest(text,prev={},products=[]){
  const vehicle=/\b(moto|motocicleta|motocicletas)\b/.test(q)?'Moto':/\b(carro|automovel|carros)\b/.test(q)?'Carro':base.vehicle
  const excluded=q.match(/\b(?:sem|nao quero|nao gosto de)\s+(cera|silicone|aroma|perfume|pretinho|brilho|alcool)\b/g)||[]
  const exclude=excluded.length?excluded.map(s=>s.replace(/^(sem|nao quero|nao gosto de)\s+/,'')):base.exclude
- const clean=q.replace(/\bbaunilha\b/g,'vanilla').replace(/\b(?:sem|nao quero|nao gosto de)\s+(cera|silicone|aroma|perfume|pretinho|brilho|alcool)\b/g,'')
+ const clean=q.replace(/\b(?:pode misturar acessorios|com acessorios de outras marcas|acessorios de qualquer marca)\b/g,'').replace(/\bbaunilha\b/g,'vanilla').replace(/\b(?:sem|nao quero|nao gosto de)\s+(cera|silicone|aroma|perfume|pretinho|brilho|alcool)\b/g,'')
  let matches=goals.filter(g=>g.id!=='kit').map(g=>({id:g.id,score:g.terms.reduce((s,t)=>s+(has(clean,t)?t.split(' ').length+1:0),0)})).filter(x=>x.score).sort((a,b)=>b.score-a.score)
  let focus=''
  const focuses=[
@@ -96,15 +137,30 @@ export function parseRequest(text,prev={},products=[]){
  for(const [f,id,words] of focuses){if(any(clean,words)){focus=f;matches=[{id,score:99},...matches.filter(x=>x.id!==id)];break}}
  let names=identify(clean.replace(/\b\d{1,2}\s*w\s*\d{2}\b/g,'').replace(/\bdot\s*[345]\b/g,''),products)
  if(has(clean,'vanilla')&&matches.some(x=>x.id==='aroma'))names=[...new Set(products.filter(p=>has(fold(p.name),'vanilla')).map(family))]
- const brandMatches=brands.filter(b=>has(clean,b))
- const newVolume=liters(text)
+ const brandMatches=detectBrands(clean,products)
+ const anyBrand=/\b(qualquer marca|sem preferencia de marca|sem marca especifica|pode misturar marcas|todas as marcas)\b/.test(q)
+ // Unknown explicit brands should ask for clarification, not silently recommend competitors.
+ const brandClaim=clean.match(/\b(?:marca|fabricante)\s+(?:da\s+|de\s+)?([a-z][a-z0-9]*(?:\s+[a-z][a-z0-9]*)?)/)
+ let unknownBrand=!brandMatches.length&&!anyBrand&&brandClaim&&!['qualquer','tanto','especifica','boa','melhor'].includes(brandClaim[1].split(' ')[0])?brandClaim[1].split(' ')[0]:''
+ const kitProductCount=String(text).match(/\b(\d{1,2})\s*(?:produtos?|itens?|pe[cç]as?)\b/i)
+
+ let newVolume=liters(text)
+ // Product shorthand: "vfloc 500" or "v floc 1,5" refers to a real size when it exists.
+ if(!newVolume&&names.length&&!/\b(?:ate|orcamento|reais|contos?|pix|cartao)\b/i.test(q)&&!String(text).includes('R$')){
+   const raw=String(text).match(/(?:^|\s)(\d+(?:[,.]\d+)?)\s*$/)
+   if(raw&&!/\b(?:de|por|com)\s+\d/.test(q)){
+     const n=Number(raw[1].replace(',','.')),size=n<20?Math.round(n*1000):Math.round(n)
+     if(products.some(p=>names.includes(family(p))&&liters(p.volume)===size)){newVolume=size;if(budget.budgetSource==='assumed'){budget.budget=base.budget??null;budget.minBudget=base.minBudget??null;budget.budgetSource=base.budgetSource||''}}
+   }
+ }
+
  const qty=String(text).match(qtyRx)
  const spec=(q.match(/\b\d{1,2}\s*w\s*\d{2}\b/)?.[0]||q.match(/\bdot\s*[345]\s*1?\b/)?.[0]||'').replace(/\s/g,'')
- const tokens=clean.split(' ').filter(w=>w.length>2&&!stop.has(w)&&!/^\d+$/.test(w)&&!brands.includes(w))
+ const tokens=clean.split(' ').filter(w=>w.length>2&&!stop.has(w)&&!/^\d+$/.test(w)&&!brands.flatMap(b=>b.split(' ')).includes(w)&&!wordMoney.some(([wrd])=>wrd.split(' ').includes(w)))
  const goalIds=matches.map(x=>x.id).filter(id=>!(focus.startsWith('couro')&&id==='interior')&&!(focus.startsWith('pneu')&&id==='brilho'))
- const newTopic=Boolean(matches.length||names.length||tokens.length&&budget.budget==null&&!explicitCompare&&!explicitKit)
+ const newTopic=Boolean(matches.length||names.length||tokens.length&&!explicitCompare&&!explicitKit)
  // Explicit new requests clear old product constraints. Short follow-ups retain context.
- const state={...base,...budget,payment,vehicle,exclude,mode,query:text,detail:detail||mode==='detail',cheap:/\b(barato|barata|economico|economica|menor preco)\b/.test(q)?true:/\b(melhor qualidade|premium|profissional)\b/.test(q)?false:base.cheap,experience:/\b(iniciante|primeira vez)\b/.test(q)?'iniciante':/\b(profissional|lava jato|lavajato)\b/.test(q)?'profissional':base.experience}
+ const state={...base,...budget,payment,vehicle,exclude,mode,query:text,allowAccessoryBrands:/\b(pode misturar acessorios|com acessorios de outras marcas|acessorios de qualquer marca)\b/.test(q)?true:brandMatches.length?false:base.allowAccessoryBrands,unknownBrand:unknownBrand||(!brandMatches.length&&!anyBrand&&!newTopic?base.unknownBrand:''),kitCount:kitProductCount?Math.max(1,Math.min(20,+kitProductCount[1])):base.kitCount,detail:detail||mode==='detail',cheap:/\b(barato|barata|economico|economica|menor preco)\b/.test(q)?true:/\b(melhor qualidade|premium|profissional)\b/.test(q)?false:base.cheap,experience:/\b(iniciante|primeira vez)\b/.test(q)?'iniciante':/\b(profissional|lava jato|lavajato)\b/.test(q)?'profissional':base.experience}
  if(newTopic){
    state.goal=goalIds[0]||'';state.goals=goalIds
    state.names=names;state.terms=names.length||goalIds.length?[]:tokens
@@ -116,10 +172,17 @@ export function parseRequest(text,prev={},products=[]){
    if(newVolume)state.volume=newVolume
    if(qty)state.qty=Math.max(1,Math.min(99,+qty[1]))
    if(spec)state.spec=spec
-   if(explicitKit&&!state.goal)state.names=[]
+   if(explicitKit&&!state.goal&&brandMatches.length)state.names=[]
+ }
+ if(anyBrand){state.brands=[];state.unknownBrand='';state.allowAccessoryBrands=false}
+ if(brandMatches.length){state.brands=brandMatches;state.unknownBrand='';if(!names.length&&base.names?.length){state.names=[];state.volume=null;state.terms=[]}}
+ if(explicitKit&&!unknownBrand&&!brandMatches.length&&!matches.length&&!names.length&&tokens.length){
+   // A bare unknown term after kit is likely a brand or product, so don't invent a general kit.
+   const relevant=tokens.filter(t=>!['monta','montar','monte','combo','conjunto','pacote','cesta','todos','todas'].includes(t))
+   if(relevant.length&&!products.some(p=>relevant.some(t=>has(fold(p.name),t)||has(fold(p.category),t))))state.unknownBrand=relevant[0]
  }
  if(state.mode==='kit')state.qty=1
- state.unknown=!(state.goal||state.terms.length||state.names.length||state.brands.length||state.mode==='kit')
+ state.unknown=!!state.unknownBrand||!(state.goal||state.terms.length||state.names.length||state.brands.length||state.mode==='kit')
  return state
 }
 const focusTerms={
@@ -206,6 +269,7 @@ function kitRoles(state){
   else if(id==='interior')roles.push(state.focus?role(id,'Limpeza interna específica',null,state.focus):inner,cloth)
   else if(id==='vidros')roles.push(state.focus?role(id,'Cuidado específico de vidros',null,state.focus):glass,accessory('Pano para vidros',['flanela para vidros','flanela de microfibra']))
   else if(id==='plasticos')roles.push(role(id,'Revitalizar plásticos',null,state.focus),sponge)
+  else if(id==='acessorios')roles.push(cloth,sponge,accessory('Escova ou pincel para detalhes',['escova','pincel']),accessory('Pulverizador',['pulverizador']))
   else if(id==='aroma')roles.push(role(id,'Aromatizar',null))
   else if(!mechanical.has(id))roles.push(role(id,map.get(id)?.hint||'Produto',null,state.focus))
  }
@@ -213,6 +277,7 @@ function kitRoles(state){
  return [...new Map(roles.map(r=>[r.reason,r])).values()]
 }
 export function recommend(products,state,cents){
+ if(state.unknownBrand)return []
  const price=x=>cents(x)
  const cap=state.budget==null?Infinity:Math.round(state.budget*100)
  const min=state.minBudget==null?0:Math.round(state.minBudget*100)
@@ -222,21 +287,31 @@ export function recommend(products,state,cents){
   const roles=kitRoles(state),choices=[]
   for(const r of roles){
     let candidates
-    if(!r.id)candidates=items.filter(x=>r.test(x)&&!state.exclude?.some(t=>has(x.t,t))&&(r.reason!=='Produto solicitado'||!state.brands?.length||state.brands.some(b=>has(x.n,b)))).sort((a,b)=>a.cost-b.cost).map(x=>({...x,score:25,reason:r.reason}))
-    else candidates=rank(items,{...state,brands:state.brands||[],names:[],volume:null,cheap:false},r.id,{kit:true,focus:r.focus,role:r.test,safe:!r.focus,reason:r.reason})
-    choices.push(candidates.slice(0,12))
+    if(!r.id)candidates=items.filter(x=>r.test(x)&&!state.exclude?.some(t=>has(x.t,t))&&(!state.brands?.length||state.brands.some(b=>has(x.n,b))||(state.allowAccessoryBrands&&r.reason!=='Produto solicitado'))).sort((a,b)=>a.cost-b.cost).map(x=>({...x,score:25,reason:r.reason}))
+    else candidates=rank(items.filter(x=>!state.volume||x.v===state.volume),{...state,brands:state.brands||[],names:[],volume:null,cheap:false},r.id,{kit:true,focus:r.focus,role:r.test,safe:!r.focus,reason:r.reason})
+    const sorted=[...candidates].sort((a,b)=>a.cost-b.cost);const shortlist=[...new Map([...candidates.slice(0,12),...sorted.slice(0,10)].map(x=>[x.p.id,x])).values()];choices.push(shortlist)
   }
   // Beam search: maximize covered kit steps before relevance/price; no duplicates.
-  let plans=[{rows:[],total:0,score:0}]
-  for(const options of choices){
+  let plans=[{rows:[],total:0,score:0,priority:0}]
+  for(const [step,options] of choices.entries()){
     let next=[]
-    for(const plan of plans){next.push(plan);for(const x of options){if(plan.total+x.cost>cap||plan.rows.some(r=>r.p.id===x.p.id||r.n===x.n))continue;next.push({rows:[...plan.rows,x],total:plan.total+x.cost,score:plan.score+x.score})}}
-    next.sort((a,b)=>b.rows.length-a.rows.length||(state.cheap?a.total-b.total:b.score-a.score||a.total-b.total))
-    plans=next.slice(0,160)
+    for(const plan of plans){next.push(plan);for(const x of options){if((state.kitCount&&plan.rows.length>=state.kitCount)||plan.total+x.cost>cap||plan.rows.some(r=>r.p.id===x.p.id||r.n===x.n))continue;next.push({rows:[...plan.rows,x],total:plan.total+x.cost,score:plan.score+x.score,priority:plan.priority+(step===0?4:step===1?2:1)})}}
+    const order=(a,b)=>b.rows.length-a.rows.length||b.priority-a.priority||(state.cheap?a.total-b.total:b.score-a.score||a.total-b.total)
+    next.sort(order)
+    // Keep both relevant and inexpensive plans so an early expensive option cannot block a later step.
+    const byCost=[...next].sort((a,b)=>b.rows.length-a.rows.length||a.total-b.total||b.priority-a.priority)
+    const cheapest=new Map()
+    for(const plan of byCost){const key=plan.rows.length+':'+plan.priority;if(!cheapest.has(key))cheapest.set(key,plan)}
+    plans=[...new Set([...next.slice(0,200),...cheapest.values(),...byCost.slice(0,100)])]
   }
-  const valid=plans.filter(p=>p.total>=min&&p.rows.some(x=>x.reason==='Produto solicitado'||!['acessorios'].includes(x.c)&&x.c!==fold('Acessórios')&&!/pano|aplicador|escova/i.test(x.reason)))
-  const best=valid.find(p=>!state.names?.length||p.rows.some(x=>x.reason==='Produto solicitado'))
-  if(!best)return []
+  const valid=plans.filter(p=>p.total>=min&&p.rows.some(x=>state.goal==='acessorios'||x.reason==='Produto solicitado'||!['acessorios'].includes(x.c)&&x.c!==fold('Acessórios')&&!/pano|aplicador|escova/i.test(x.reason)))
+  const best=valid.sort((a,b)=>b.rows.length-a.rows.length||b.priority-a.priority||(state.cheap?a.total-b.total:b.score-a.score||a.total-b.total)).find(p=>!state.names?.length||p.rows.some(x=>x.reason==='Produto solicitado'))
+  if(!best){
+    if(!state.goal&&state.brands?.length&&!state.names?.length){
+      return items.filter(x=>state.brands.some(b=>has(x.n,b))&&(!state.volume||x.v===state.volume)&&!state.exclude?.some(t=>has(x.t,t))&&x.cost>=min&&!risky.test(x.t)&&!mechanical.has(goals.find(g=>g.category.some(c=>fold(c)===x.c))?.id)).sort((a,b)=>a.cost-b.cost).slice(0,1).map(x=>({p:x.p,reason:'Produto da marca solicitada · kit não disponível',qty:1}))
+    }
+    return []
+  }
   return best.rows.map(x=>({p:x.p,reason:x.reason,qty:1}))
  }
  let all=rank(items,state,state.goal).filter(x=>x.cost*qty>=min)
@@ -244,7 +319,8 @@ export function recommend(products,state,cents){
  else if(!state.names?.length&&!state.volume){const seen=new Set();all=all.filter(x=>{if(seen.has(x.n))return false;seen.add(x.n);return true})}
  return all.slice(0,state.mode==='compare'?4:state.mode==='price'||state.mode==='detail'?8:6).map(x=>({p:x.p,reason:x.reason,qty}))
 }
-export function kitStepCount(state){return kitRoles(state).length}
+export function kitStepCount(state){return state.kitCount||kitRoles(state).length}
+export function brandLabel(b){return formatBrand(b)}
 export function caution(state){
  if(state.goals?.some(id=>mechanical.has(id))||mechanical.has(state.goal))return 'Para óleo, fluido, aditivo ou lubrificante, confirme a especificação exata no manual do veículo antes de comprar. O consultor não determina compatibilidade mecânica.'
  if(state.vehicle==='Moto')return 'Em motos, não aplique produtos de acabamento na banda de rodagem, freios ou áreas de contato. Confira a indicação no rótulo.'
