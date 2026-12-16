@@ -283,7 +283,7 @@ function createGallery(){
   }
 }
 updateToggle()
-syncShow()
+changeSlide(matchMedia('(max-width:700px),(orientation:portrait)').matches ? filmIndex : 0)
 let origin
 $('.hero').addEventListener('touchstart', ev => {origin = ev.touches.length===1 ? ev.touches[0] : null}, {passive:true})
 $('.hero').addEventListener('touchend', ev => {
