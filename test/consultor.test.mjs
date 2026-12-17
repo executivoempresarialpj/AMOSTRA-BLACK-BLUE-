@@ -100,3 +100,33 @@ test('brilho considera superfície, formato e continuação da conversa',()=>{
  assert.deepEqual(search('brilho nos pneus').items,['Vintex Pneu Pretinho'])
  assert.deepEqual(search('brilho no motor').items,['Vonixx Verniz de Motor'])
 })
+
+import {conversation} from '../src/loja/consultor.js'
+const shop={address:'Socorro',discount:10,cart:'R$ 57',total:()=>'R$ 62'}
+const options=products.slice(0,2).map(p=>({p,qty:1}))
+test('seleção por posição, inclusive após pergunta sobre a loja',()=>{
+ const first=parseRequest('shampoo até 50',initialState(),products)
+ const faq=conversation('onde fica a loja?',first,products,options,shop)
+ assert.equal(faq.message,'Socorro')
+ assert.equal(faq.state,first)
+ const response=conversation('Como uso o segundo?',faq.state,products,options,shop)
+ assert.equal(response.state.mode,'detail')
+ assert.deepEqual(response.rows,[options[1]])
+ assert.equal(response.state.budget,50)
+})
+test('preços, pagamento e referências à seleção',()=>{
+ const s=initialState()
+ assert.equal(conversation('e no cartão?',s,products,options,shop).state.payment,'card')
+ assert.equal(conversation('qual a diferença entre os dois?',s,products,options,shop).state.mode,'compare')
+ assert.match(conversation('quanto custam os dois juntos?',s,products,options,shop).message,/62/)
+ assert.match(conversation('quanto tem no meu carrinho?',s,products,options,shop).message,/57/)
+ assert.match(conversation('como pagar?',s,products,options,shop).message,/10%/)
+ assert.match(conversation('e o terceiro?',s,products,options,shop).message,/nome/)
+})
+test('consulta técnica não inventa diluição ou disponibilidade',()=>{
+ const s=initialState()
+ const result=conversation('qual a diluição do V-Floc?',s,products,[],shop)
+ assert.equal(result.state.mode,'detail')
+ assert.match(result.message,/rótulo/)
+ assert.match(conversation('tem V-Floc em estoque?',s,products,[],shop).message,/WhatsApp/)
+})

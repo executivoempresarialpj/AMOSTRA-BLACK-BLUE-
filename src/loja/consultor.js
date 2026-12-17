@@ -561,3 +561,65 @@ export function caution(state){
 }
 export function costPerLiter(p,cents){const v=liters(p.volume);return v?Math.round(cents*1000/v):null}
 
+
+// Resolve references against the last list the customer actually saw.
+export function conversation(text,prev,products,rows,site){
+ const q=fold(text)
+ const answers=[]
+ const say=(rx,value)=>{if(rx.test(q)&&value)answers.push(value)}
+ say(/\b(endereco|localizacao|onde (fica|voces ficam|e a loja|estao localizados)|como chegar|loja fisica)\b/,site.address)
+ say(/\b(horario|abre|fecha|abert[oa]s?|funcionamento|atende hoje|funciona hoje)\b/,'Confirme o horário de atendimento pelo WhatsApp antes de sair.')
+ say(/\b(whats(?:app)?|zap|telefone|contato|atendente|falar com (alguem|vendedor|a loja))\b/,'WhatsApp da Black Blue +'+site.phone+'.')
+ say(/\b(insta|instagram)\b/,site.instagram)
+ say(/\b(frete|entreg\w*|retir\w*|enviam|prazo|delivery|cep)\b/,'Combine entrega ou retirada pelo WhatsApp. Informe seu CEP à equipe para confirmar frete e prazo.')
+ say(/\b(como (faco para |posso |eu )?(comprar|pedir|finalizar|fazer (um |o )?pedido)|fechar pedido|checkout)\b/,'Adicione os produtos, ajuste as quantidades no carrinho e toque em “Finalizar pedido”. Envie a lista pelo WhatsApp para confirmar com a loja.')
+ say(/\b(formas? de pagamento|como (eu )?(pago|pagar)|aceita\w*|parcel\w*|juros|desconto|cupom|pagar pelo site)\b/,'O pagamento é combinado pelo WhatsApp. A loja oferece Pix'+(site.discount?' com '+site.discount+'% de desconto':'')+' e cartão parcelado sem juros. Confirme as parcelas e demais condições com a equipe.')
+ say(/\b(favorit\w*|salvar produtos?)\b/,'Toque no coração do produto e abra Favoritos para rever a seleção neste navegador.')
+ say(/\b(carrinho|minha sacola)\b/,site.cart)
+ say(/\b(quais marcas|que marcas|marcas disponiveis)\b/,'Marcas identificadas no catálogo: '+availableBrands(products).map(b=>b.label).join(', ')+'.')
+ say(/\b(categorias|o que (voces )?vendem|quais tipos de produtos)\b/,site.categories)
+ say(/\b(troca de produto|devolucao|garantia|rastreio|rastrear|status do pedido|meu pedido chegou|cancelar pedido)\b/,'Fale com a equipe pelo WhatsApp com os dados do pedido para confirmar as condições ou consultar o andamento.')
+ if(/^(oi|ola|opa|bom dia|boa tarde|boa noite|oi tudo bem|o que voce faz|ajuda)$/.test(q))answers.push('Posso indicar produtos, comparar opções, montar kits e explicar como comprar. Qual parte do veículo você quer cuidar?')
+ const parsed=parseRequest(text,prev,products)
+ const explicit=identify(normalizeQuery(text),products)
+ const info=answers.join(' ')
+ const stock=/\b(estoque|disponivel|disponiveis|pronta entrega)\b/.test(q)
+ const usage=/\b(como (eu )?(uso|usar|aplico|aplicar|passo|passar|diluir|diluo)|dilui\w*|rende\w*|rendimento|modo de uso|aplicacao|serve|funcao|finalidade|posso usar|pode usar|compativel|misturar com|ph)\b/.test(q)
+ const compare=/\b(mais barato|mais barata|menor preco|mais em conta|custo beneficio|compara\w*|diferenca|melhor|vale mais|compensa|versus|vs)\b/.test(q)
+ const price=/\b(preco|valor|custa|sai|fica|quanto da|quanto e|economizo)\b/.test(q)
+ const ordinals=['primeir','segund','terceir','quart','quint','sext','setim','oitav']
+ const positions=[...q.matchAll(/\b(primeir|segund|terceir|quart|quint|sext|setim|oitav)[oa]\b/g)].map(m=>ordinals.indexOf(m[1]))
+ if(/\bultim[oa]\b/.test(q))positions.push(rows.length-1)
+ const follow=/\b(esse|essa|este|esta ai|esses|esses dois|desses|dessas|deles|delas|dele|dela|nele|nisso|ele|ela|os dois|os dois juntos|todos juntos)\b/.test(q)
+ const direct=/^(?:e |mas )?(?:qual |o que |como |quanto |pra que |para que )?(?:a |o |eu )?(?:uso|aplico|usar|aplicar|diluicao|rendimento|serve|funciona|preco|valor|custa|fica|sai|diferenca|mais barato|mais barata|melhor|compensa|vale mais|e o melhor|e o mais barato)(?: no pix| no cartao| entre os dois)?$/.test(q)
+ const simple=/^(e |mas |agora )?(no |por |com |pelo |ate |somente |so |mais |o mais |a mais )?(pix|cartao|credito|barat[oa]s?|economic[oa]s?|sem limite|(?:r )?\d+(?: \d+)?(?: reais| ml| l| litros?| unidades?)?)$/.test(q)
+ if(info&&!explicit.length&&!positions.length&&(!parsed.goal||parsed.goal===prev.goal||!/\b(quero|indique|indica|recomenda|preciso|kit)\b/.test(q)))return {state:prev,message:info,only:true}
+ const payment=/\b(cartao|credito|pix)\b/.test(q)?parsed.payment:prev.payment
+ const old={...prev,payment}
+ const notice=stock?'A loja confirma a disponibilidade pelo WhatsApp.':''
+ const detailNote=/\b(serve|compativel|posso|pode|misturar|ph|dilui\w*|rende\w*)\b/.test(q)?'Confira a indicação e o modo de uso abaixo. Se o rótulo ou a ficha não confirmar essa aplicação ou proporção, consulte a equipe antes de usar.':''
+ if(!explicit.length&&(positions.length||follow||direct||(!simple&&(usage||compare||price||stock)&&!parsed.goal&&!parsed.names.length&&!parsed.terms.length&&!parsed.brands.length&&!kitWords.test(q)))){
+   if(!rows.length||positions.some(i=>!rows[i]))return {state:prev,only:true,message:'Qual é o nome do produto ou a opção que você quer consultar?'}
+   const chosen=positions.length?[...new Set(positions)].map(i=>rows[i]):/\bos dois\b/.test(q)?rows.slice(0,2):rows
+   if(/\b(juntos|somados|total de todos)\b/.test(q))return {state:prev,only:true,message:'A soma dessas opções é '+site.total(chosen)+'.'}
+   if(prev.mode==='kit'&&!positions.length&&price&&!usage&&!compare)return {state:old,rows,message:'O kit fica em '+site.total(chosen)+'.'}
+   const state={...old,mode:usage?'detail':compare?'compare':price?'price':'detail',names:chosen.map(r=>family(r.p)),terms:[],unknown:false,ask:''}
+   return {state,rows:chosen,message:[info,notice,detailNote].filter(Boolean).join(' ')}
+ }
+ if(simple&&!explicit.length&&(rows.length||prev.goal||prev.names.length||prev.mode==="kit")){
+   const state={...old,...readBudget(text,prev),cheap:parsed.cheap}
+   if(/sem limite/.test(q)){state.budget=null;state.minBudget=null}
+   if(liters(text))state.volume=liters(text)
+   if(qtyRx.test(q))state.qty=parsed.qty
+   return {state}
+ }
+ if(!parsed.goal&&!parsed.names.length&&!parsed.unknownBrand&&parsed.mode!=='kit'&&parsed.terms.length){
+   // Ignore conversation fillers when searching published descriptions and usage.
+   const words=parsed.terms.filter(t=>!/^(voces|vcs|teriam|vcs|indica|sugere|recomendam|recomenda|algo|coisa|algum|alguma|como|usado|posso|funciona|serve|melhores|manda|encontro|vende|vendem|procuro|busco|estou|querendo|seria|queria|gostaria|deixar|precisando|utilizar|usar|muito|bem|aqui|estoque|encontrar)$/.test(t))
+   if(words.length)parsed.terms=words
+ }
+ if(explicit.length&&(usage||price||compare||stock)&&!kitWords.test(q)){
+   Object.assign(parsed,{mode:usage?'detail':compare?'compare':'price',names:explicit,terms:[],goal:'',goals:[],focus:'',unknown:false,attributes:[]})
+ }
+ return {state:parsed,message:[info,notice,usage&&explicit.length?detailNote:''].filter(Boolean).join(' ')}
+}
